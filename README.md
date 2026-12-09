@@ -1,1 +1,69 @@
 # FinWise-AI
+
+ntelligent Personal Finance & Subscription Management Platform
+
+1. Project Overview
+
+FinWise AI is an AI-powered personal finance management platform designed to help individuals understand, manage and optimize their financial activities.
+
+The platform combines intelligent subscription detection with an AI-based financial assistant to help users identify unnecessary recurring expenses, manage their budgets, track debts and achieve their financial goals.
+
+2. Problem Statement
+
+Many individuals struggle to manage their personal finances due to:
+
+Forgotten or unused subscriptions that result in unnecessary expenses.
+
+Duplicate subscriptions across different services.
+
+Difficulty tracking income and expenses.
+
+Poor budgeting and financial planning.
+
+Lack of personalized financial guidance.
+
+Existing financial management solutions may not provide all these capabilities together in one intelligent platform.
+
+3. Proposed Solution
+
+FinWise AI provides a unified platform with two major components:
+
+A. Intelligent Subscription Management
+
+Detect recurring subscriptions from available transaction data.
+
+Identify forgotten and potentially unused subscriptions.
+
+Detect duplicate subscription payments.
+
+Track subscription costs and renewal dates.
+
+Provide alerts about upcoming payments and unnecessary expenses.
+
+B. AI-Powered Financial Assistant
+
+Analyse user income and expenses.
+
+Generate personalized budgeting recommendations.
+
+Help users monitor debts and savings.
+
+Provide financial goal planning.
+
+Offer financial education and spending insights.
+
+4. Key Features
+
+Subscription Intelligence: Identifies recurring, forgotten and duplicate subscriptions.
+
+Expense Analysis: Categorizes and analyses user spending patterns.
+
+Smart Budgeting: Suggests personalized budgets based on income and expenses.
+
+Debt Management: Helps users understand and monitor their debts.
+
+Financial Goal Tracking: Helps users plan savings and monitor financial goals.
+
+AI Financial Assistant: Provides personalized financial insights and educational guidance.
+
+Smart Notifications: Alerts users about upcoming subscription renewals and important financial activities.
