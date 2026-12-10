@@ -120,11 +120,11 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Validate migrations folder
+      - name: Validate database documentation folder
         run: |
-          if [ -d database/migrations ]; then
-            echo "Found database/migrations"
-            ls -la database/migrations
+          test -f database/README.md
+          if [ -d database/schemas ] || [ -d database/indexes ] || [ -d database/seeds ]; then
+            ls -la database/
           else
-            echo "No migrations yet (expected during Phase 2)."
+            echo "MongoDB layout (schemas/indexes/seeds) not added yet (expected during Phase 2)."
           fi

@@ -1,11 +1,11 @@
 # FinWise AI – Database & Integration (Member 4)
 
-**Stack:** MySQL, SQL  
+**Stack:** MongoDB  
 **Branch:** `feature/database`
 
 ## Purpose
 
-Schema design, migrations, seed data, Docker Compose integration, integration testing, CI/CD coordination.
+Data model design, collection indexes, seed data, Docker Compose integration, integration testing, CI/CD coordination.
 
 ## Before you start
 
@@ -13,18 +13,31 @@ Schema design, migrations, seed data, Docker Compose integration, integration te
 2. [docs/ci-cd-pipeline.md](../docs/ci-cd-pipeline.md)
 3. [docs/integration-guide.md](../docs/integration-guide.md)
 
-## Migrations
+## Layout
 
-Place versioned SQL (or migration tool files) in `migrations/`. Example naming:
+Document models and optional migration/seed scripts:
 
 ```text
-migrations/001_initial_schema.sql
-migrations/002_subscriptions_indexes.sql
+database/
+├── schemas/          # JSON Schema docs or shared model descriptions (optional)
+├── indexes/          # Index definitions (e.g. createIndexes scripts)
+├── seeds/            # Optional dev seed data (JSON)
+└── README.md
 ```
+
+Example index script naming:
+
+```text
+indexes/users.js
+indexes/transactions.js
+```
+
+Backend (Member 2) typically owns **Mongoose models** under `backend/src/models/`; keep this folder for team-wide ER diagrams, seeds, and Mongo init used in Docker.
 
 ## Deliverable checklist
 
-- [ ] ER diagram linked or embedded here
-- [ ] Migrations apply on empty database
-- [ ] Root `docker/docker-compose.yml` when services exist
+- [ ] Collection/model diagram linked or embedded here
+- [ ] `MONGODB_URI` documented in root `.env.example`
+- [ ] Indexes defined for userId + common query fields
+- [ ] Root `docker/docker-compose.yml` includes `mongo` when services exist
 - [ ] Integration smoke test documented

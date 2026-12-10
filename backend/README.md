@@ -5,13 +5,13 @@
 
 ## Purpose
 
-Authentication, business APIs, MySQL access, orchestration of the AI engine.
+Authentication, business APIs, MongoDB access (e.g. Mongoose), orchestration of the AI engine.
 
 ## Before you start
 
 1. [docs/project-architecture.md](../docs/project-architecture.md) (§2.2)
 2. [docs/integration-guide.md](../docs/integration-guide.md)
-3. Coordinate schema with `database/` before locking models.
+3. Coordinate collections/models with `database/` before locking Mongoose schemas.
 
 ## Setup (once `package.json` exists)
 

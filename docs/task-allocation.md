@@ -83,14 +83,14 @@ The project follows a modular development approach in which each member works on
 **Tasks:**
 - Design the database schema.
 - Identify entities, attributes and relationships.
-- Create tables for users, transactions, subscriptions, budgets, debts and financial goals.
+- Define MongoDB collections (or Mongoose models) for users, transactions, subscriptions, budgets, debts and financial goals.
 - Implement database connections.
 - Manage data storage and retrieval.
 - Integrate frontend, backend and AI engine modules with the team.
 - Perform integration testing.
 - Identify and help resolve system-level issues.
 
-**Technology:** MySQL, SQL, Git and GitHub.
+**Technology:** MongoDB, Git and GitHub (Mongoose or native driver from Node.js backend).
 
 **Expected Deliverable:** Functional database structure and integrated application.
 
