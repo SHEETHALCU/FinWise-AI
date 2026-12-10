@@ -80,6 +80,7 @@ The repo is set up for **four parallel workstreams** (frontend, backend, AI engi
 | Development phases (unchanged plan) | [docs/development-plan.md](docs/development-plan.md) |
 | Team task allocation | [docs/task-allocation.md](docs/task-allocation.md) |
 | CI/CD (Jenkins, Docker, Kubernetes) | [docs/ci-cd-pipeline.md](docs/ci-cd-pipeline.md) |
+| Technology alignment (Express vs Spring Boot) | [docs/technology-alignment.md](docs/technology-alignment.md) |
 | Contributing (branches & PRs) | [Contribution.md](Contribution.md) |
 
 **Module stubs:** [frontend/](frontend/), [backend/](backend/), [ai-engine/](ai-engine/), [database/](database/), [docker/](docker/).

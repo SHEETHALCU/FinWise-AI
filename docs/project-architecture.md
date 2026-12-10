@@ -10,9 +10,10 @@ This document describes the **system architecture**, **module boundaries**, **pr
 | [task-allocation.md](./task-allocation.md) | Per-member modules and technologies |
 | [integration-guide.md](./integration-guide.md) | How to wire modules together and merge safely |
 | [ci-cd-pipeline.md](./ci-cd-pipeline.md) | Jenkins/Docker/Kubernetes pipeline (step-by-step) |
+| [technology-alignment.md](./technology-alignment.md) | Spring Boot (pipeline doc) vs Node (task allocation) |
 | [../Contribution.md](../Contribution.md) | Branching, PRs, security |
 
-**Canonical technology stack** (per team assignment in `task-allocation.md`):
+**Implementation stack** (Member tasks in `task-allocation.md`; CI mapping in `technology-alignment.md`):
 
 | Layer | Technology | Owner |
 |-------|------------|--------|
@@ -135,13 +136,13 @@ sequenceDiagram
   participant AI as AI Engine
   participant DB as MySQL
 
-  FE->>BE: POST /transactions (import or manual)
+  FE->>BE: POST /api/v1/transactions
   BE->>DB: Persist transactions
   BE->>AI: POST /v1/subscriptions/analyze
   AI-->>BE: Detected subscriptions + confidence
   BE->>DB: Upsert subscription records
   BE-->>FE: 202 Accepted / poll or webhook pattern
-  FE->>BE: GET /subscriptions
+  FE->>BE: GET /api/v1/subscriptions
   BE->>DB: Query
   BE-->>FE: Subscription list
 ```
@@ -157,7 +158,7 @@ sequenceDiagram
   participant AI as AI Engine
   participant DB as MySQL
 
-  FE->>BE: POST /assistant/messages
+  FE->>BE: POST /api/v1/assistant/messages
   BE->>DB: Load user financial context (aggregates only)
   BE->>AI: POST /v1/assistant/chat
   AI-->>BE: Reply + optional structured insights
@@ -254,7 +255,7 @@ Step-by-step Jenkins → Docker → Kubernetes flow is documented in [ci-cd-pipe
 2. **CI** – Lint, unit tests per module; build artifacts (npm, pytest, optional Docker).
 3. **CD** – Push images to registry; deploy to Kubernetes; monitor with Prometheus/Grafana.
 
-GitHub Actions in `.github/workflows/` can run the same checks on every PR until Jenkins is wired. See `ci-cd-pipeline.md` for adapting builds when the backend is **Node.js** (npm) rather than Java/Maven.
+GitHub Actions in `.github/workflows/` can run checks on every PR until Jenkins is wired. See [ci-cd-pipeline.md](./ci-cd-pipeline.md) and [technology-alignment.md](./technology-alignment.md) for backend build steps (npm vs Maven).
 
 ---
 

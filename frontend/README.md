@@ -17,8 +17,9 @@ User-facing app: auth, dashboard, subscriptions, transactions, budgets, goals, A
 ```bash
 cd frontend
 npm install
-cp ../.env.example ../.env   # set VITE_API_BASE_URL
-npm start
+# Copy repo root .env.example to repo root .env and set VITE_API_BASE_URL
+npm run dev
+# or: npm start — use the script defined in package.json
 ```
 
 ## Deliverable checklist

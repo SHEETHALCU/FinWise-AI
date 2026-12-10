@@ -8,6 +8,7 @@ Start here if you are joining the project or working on a single module.
 | Phases & deliverables | [development-plan.md](./development-plan.md) |
 | Who builds what | [task-allocation.md](./task-allocation.md) |
 | **System design & repo layout** | [project-architecture.md](./project-architecture.md) |
+| Spring Boot vs Node (read first if confused) | [technology-alignment.md](./technology-alignment.md) |
 | Merging modules | [integration-guide.md](./integration-guide.md) |
 | Jenkins / Docker / K8s | [ci-cd-pipeline.md](./ci-cd-pipeline.md) |
 | Git workflow | [../Contribution.md](../Contribution.md) |

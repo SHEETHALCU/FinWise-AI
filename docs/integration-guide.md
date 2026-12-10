@@ -26,7 +26,7 @@ flowchart TD
 | 1 | `feature/database` | Migrations apply cleanly; ER diagram in `database/README.md`; connection env vars documented |
 | 2 | `feature/backend` | Auth + core REST for transactions, subscriptions (CRUD), health check `GET /api/v1/health` |
 | 3 | `feature/ai-engine` | `POST /v1/subscriptions/analyze` and `POST /v1/assistant/chat` with sample payloads |
-| 4 | `feature/frontend` | All screens call real APIs; mock mode behind `VITE_USE_MOCKS=false` (or equivalent) |
+| 4 | `feature/frontend` | All screens call real APIs; use mocks only for local dev (`VITE_USE_MOCKS=true` or equivalent) until backend is merged |
 
 Parallel work is still allowed: use **contract mocks** (OpenAPI examples) until the real service is merged.
 
@@ -127,14 +127,9 @@ Every PR toward `main` should include:
 
 ---
 
-## 6. Resolving stack overlap
+## 6. Technology alignment
 
-| Topic | Team assignment | Notes |
-|-------|-----------------|-------|
-| Backend runtime | Node.js + Express | Primary implementation per `task-allocation.md` |
-| CI build (Java/Maven) | Mentioned in legacy pipeline notes | Use npm for Node backend in CI; see [ci-cd-pipeline.md](./ci-cd-pipeline.md) |
-
-Do not fork the backend into two frameworks; one Express service is the integration point.
+Spring Boot (original pipeline text) and Node.js (Member 2 assignment) must not both be implemented. See **[technology-alignment.md](./technology-alignment.md)** for the current default (Express backend, npm in CI).
 
 ---
 

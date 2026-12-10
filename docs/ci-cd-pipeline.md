@@ -1,19 +1,53 @@
 # FinWise AI – CI/CD Pipeline
 
-This document preserves the **step-by-step pipeline** vision for FinWise AI and explains how it maps to the **four-module monorepo** (React, Node.js, Python, MySQL). It complements [project-architecture.md](./project-architecture.md) without altering [development-plan.md](./development-plan.md) phases.
+This document preserves the **step-by-step pipeline** already recorded for FinWise AI and explains how to run it with the **four-module monorepo** (React, backend API, Python AI, MySQL). It does not change [development-plan.md](./development-plan.md) phases.
+
+**Stack conflicts (Spring Boot vs Node.js):** see [technology-alignment.md](./technology-alignment.md).
 
 ---
 
-## 1. Original pipeline (reference)
+## 1. Team-documented pipeline (original wording)
 
-1. **Source code management** – Git and GitHub; developers commit frontend (React), backend, and Python ML services.
-2. **Pipeline trigger** – GitHub webhook notifies **Jenkins** on push; Jenkins starts the pipeline.
-3. **Build automation** – For Java/Spring Boot, **Maven** compiles and packages a JAR. *For this project’s assigned backend (Node.js), use **npm ci** and **npm run build** instead.*
-4. **Automated testing** – Jenkins runs tests: **JUnit** (if Java components exist), **pytest** (AI engine), **Jest/Vitest** (frontend/backend JS).
-5. **Containerization** – **Docker** images for frontend, backend, and AI service.
-6. **Image storage** – Push images to **Docker Hub** (or GitHub Container Registry).
-7. **Deployment** – **Kubernetes** pulls images, manages replicas and scaling.
-8. **Monitoring** – **Prometheus** collects metrics; **Grafana** dashboards and alerts.
+The following is the pipeline description committed earlier in `docs/project-architecture.md`. Deployment stages stay valid; build/test steps for the backend are mapped in [§1.1](#11-build-and-test-mapping).
+
+**Step-by-step pipeline explanation**
+
+1. **Source code management – Git and GitHub**  
+   Developers write code for the React frontend, Spring Boot backend and Python ML services. They commit and push changes to GitHub.
+
+2. **Pipeline trigger – Jenkins**  
+   A GitHub webhook automatically notifies Jenkins whenever new code is pushed. Jenkins starts the CI/CD pipeline.
+
+3. **Build automation – Maven**  
+   Maven compiles the Java Spring Boot application, resolves project dependencies and generates the executable JAR file.
+
+4. **Automated testing**  
+   Jenkins executes automated tests to verify application functionality. JUnit is used for Java testing and Pytest for Python testing.
+
+5. **Containerization – Docker**  
+   Docker packages the frontend, backend and ML services into separate container images.
+
+6. **Image storage – Docker Hub**  
+   Successfully built Docker images are pushed to Docker Hub for centralized storage and retrieval.
+
+7. **Deployment – Kubernetes**  
+   Kubernetes pulls the container images and deploys the application. It manages replicas, service availability and scaling.
+
+8. **Monitoring – Prometheus**  
+   Prometheus continuously collects application performance, CPU, memory and availability metrics.
+
+9. **Visualization – Grafana**  
+   Grafana displays the collected metrics through dashboards and provides alerts when application performance or availability degrades.
+
+### 1.1 Build and test mapping
+
+Member 2 is assigned **Node.js + Express** in `task-allocation.md`. Until the team switches to Spring Boot, Jenkins/GitHub Actions should use this mapping:
+
+| Original pipeline step | FinWise implementation (current) |
+|------------------------|----------------------------------|
+| Maven → Spring Boot JAR | `npm ci`, `npm test`, optional `npm run build` in `backend/` |
+| JUnit (Java) | Jest or Vitest in `backend/` and `frontend/` |
+| Pytest (Python) | `pytest` in `ai-engine/` |
 
 ---
 
