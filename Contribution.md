@@ -14,6 +14,8 @@ This document defines the basic guidelines for contributing to the FinWise AI pr
 - `feature/ai-engine`
 - `feature/database`
 
+For system design, merge order, and API contracts, see [docs/project-architecture.md](docs/project-architecture.md) and [docs/integration-guide.md](docs/integration-guide.md).
+
 ## 3. Commit Guidelines
 Use clear commit messages, such as:
 - `Add frontend dashboard`
