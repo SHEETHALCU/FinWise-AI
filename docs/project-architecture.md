@@ -20,7 +20,7 @@ This document describes the **system architecture**, **module boundaries**, **pr
 | Frontend | React.js, HTML, CSS, JavaScript | Member 1 |
 | Backend API | Node.js, Express.js, REST | Member 2 |
 | AI / ML services | Python, FastAPI, Pandas, NumPy, Scikit-learn, LLM APIs | Member 3 |
-| Database | MySQL | Member 4 |
+| Database | MongoDB | Member 4 |
 | Version control | Git, GitHub | All |
 
 ---
@@ -37,7 +37,7 @@ flowchart LR
   User([User])
   FE[React Frontend]
   BE[Express Backend API]
-  DB[(MySQL)]
+  DB[(MongoDB)]
   AI[Python AI Engine]
 
   User --> FE
@@ -106,7 +106,7 @@ Expose a **FastAPI** HTTP API (versioned, e.g. `/v1/...`). Backend is the only i
 
 ### 2.4 Database & integration (Member 4)
 
-**Responsibility:** Schema design, migrations, connection config, integration testing, release coordination.
+**Responsibility:** Data model design, indexes, seed data, connection config, integration testing, release coordination.
 
 **Core entity groups** (conceptual ERD):
 
@@ -121,7 +121,7 @@ erDiagram
   SUBSCRIPTION }o--|| TRANSACTION : "detected_from"
 ```
 
-Detailed table definitions belong in `database/` (see repository layout). Member 4 maintains migrations and documents environment variables for DB connectivity.
+Collection/model definitions are coordinated in `database/` and implemented in the backend (e.g. Mongoose). Member 4 documents `MONGODB_URI` and index strategy.
 
 ---
 
@@ -134,7 +134,7 @@ sequenceDiagram
   participant FE as Frontend
   participant BE as Backend
   participant AI as AI Engine
-  participant DB as MySQL
+  participant DB as MongoDB
 
   FE->>BE: POST /api/v1/transactions
   BE->>DB: Persist transactions
@@ -156,7 +156,7 @@ sequenceDiagram
   participant FE as Frontend
   participant BE as Backend
   participant AI as AI Engine
-  participant DB as MySQL
+  participant DB as MongoDB
 
   FE->>BE: POST /api/v1/assistant/messages
   BE->>DB: Load user financial context (aggregates only)
@@ -188,8 +188,9 @@ FinWise-AI/
 │   ├── pyproject.toml or requirements.txt
 │   ├── app/
 │   └── README.md
-├── database/                      # Member 4 – schema & migrations
-│   ├── migrations/
+├── database/                      # Member 4 – models docs, indexes, seeds
+│   ├── schemas/
+│   ├── indexes/
 │   ├── seeds/                     # Optional dev data
 │   └── README.md
 ├── docker/                        # Dockerfiles & compose (integration)
@@ -221,7 +222,7 @@ Full request/response shapes and merge order live in [integration-guide.md](./in
 |----------|-------|-----------|
 | OpenAPI / Swagger for REST | Backend | Frontend, QA |
 | OpenAPI for AI service | AI engine | Backend |
-| SQL migrations + ER diagram | Database | Backend |
+| Model/collection spec + indexes + ER diagram | Database | Backend |
 | Shared `.env.example` | Integration (Member 4) | All |
 
 **API versioning:** prefix all public HTTP APIs with `/api/v1` (backend) and `/v1` (AI engine).
@@ -243,7 +244,7 @@ Full request/response shapes and merge order live in [integration-guide.md](./in
 Each module README should document:
 
 - Required env vars (names only in repo; values in secret store).
-- Ports defaults, e.g. frontend `3000`, backend `4000`, AI `8000`, MySQL `3306`.
+- Ports defaults, e.g. frontend `3000`, backend `4000`, AI `8000`, MongoDB `27017`.
 
 ---
 
@@ -273,7 +274,7 @@ GitHub Actions in `.github/workflows/` can run checks on every PR until Jenkins 
 Before treating the website as fully functional on `main`:
 
 1. All four module directories present with README and run scripts.
-2. `docker-compose up` (or documented equivalent) starts FE + BE + AI + MySQL.
+2. `docker-compose up` (or documented equivalent) starts FE + BE + AI + MongoDB.
 3. Smoke test: register → add transaction → trigger analysis → view subscription → one assistant message.
 4. CI workflow green on PR.
 5. Integration tests owned by Member 4 pass in CI.

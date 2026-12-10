@@ -10,7 +10,7 @@ Integrate in dependency order to reduce blocking:
 
 ```mermaid
 flowchart TD
-  DB[database: schema + migrations]
+  DB[database: models + indexes]
   BE[backend: auth + CRUD APIs]
   AI[ai-engine: analyze + assistant]
   FE[frontend: UI wired to APIs]
@@ -23,7 +23,7 @@ flowchart TD
 
 | Step | Branch | What “done” means |
 |------|--------|-------------------|
-| 1 | `feature/database` | Migrations apply cleanly; ER diagram in `database/README.md`; connection env vars documented |
+| 1 | `feature/database` | Models/collections documented; indexes defined; ER diagram in `database/README.md`; `MONGODB_URI` in `.env.example` |
 | 2 | `feature/backend` | Auth + core REST for transactions, subscriptions (CRUD), health check `GET /api/v1/health` |
 | 3 | `feature/ai-engine` | `POST /v1/subscriptions/analyze` and `POST /v1/assistant/chat` with sample payloads |
 | 4 | `feature/frontend` | All screens call real APIs; use mocks only for local dev (`VITE_USE_MOCKS=true` or equivalent) until backend is merged |
@@ -38,7 +38,7 @@ Target compose services:
 
 | Service | Image / build context | Port |
 |---------|------------------------|------|
-| `mysql` | Official MySQL 8 | 3306 |
+| `mongo` | Official MongoDB 7 | 27017 |
 | `backend` | `./backend` | 4000 |
 | `ai-engine` | `./ai-engine` | 8000 |
 | `frontend` | `./frontend` | 3000 |
@@ -52,12 +52,8 @@ Member 4 typically adds the root `docker/docker-compose.yml`. Until then, each m
 Document names in root `.env.example` (no real values). Suggested keys:
 
 ```bash
-# Database
-MYSQL_HOST=
-MYSQL_PORT=3306
-MYSQL_DATABASE=finwise
-MYSQL_USER=
-MYSQL_PASSWORD=
+# Database (MongoDB)
+MONGODB_URI=mongodb://localhost:27017/finwise
 
 # Backend
 BACKEND_PORT=4000
@@ -120,7 +116,7 @@ Every PR toward `main` should include:
 - [ ] Module README updated (setup, test command).
 - [ ] No secrets in diff.
 - [ ] If API changed: OpenAPI or changelog note in PR description.
-- [ ] If schema changed: new migration file in `database/migrations/`.
+- [ ] If data model changed: update backend models and `database/` docs/indexes.
 - [ ] Peer review from at least one member outside your primary module.
 
 **PR title examples:** `backend: add transaction CRUD`, `frontend: dashboard subscription list`, `ai-engine: recurrence detection v1`.

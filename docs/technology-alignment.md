@@ -10,7 +10,7 @@ This note resolves **conflicting stack descriptions** in the repo so contributor
 
 | Source | Backend | Frontend | AI | Database | CI / build |
 |--------|---------|----------|-----|----------|------------|
-| [task-allocation.md](./task-allocation.md) | **Node.js, Express** | React | Python, FastAPI | MySQL | (not specified) |
+| [task-allocation.md](./task-allocation.md) | **Node.js, Express** | React | Python, FastAPI | MongoDB | (not specified) |
 | Original [project-architecture.md](./project-architecture.md) pipeline text (see [ci-cd-pipeline.md](./ci-cd-pipeline.md) §1) | **Spring Boot (Java)** | React | Python ML | (not specified) | Jenkins, **Maven**, JUnit, Pytest, Docker, K8s, Prometheus, Grafana |
 
 Phase 1 of the development plan asks the team to finalize the stack; these two descriptions are **not yet fully aligned**.
@@ -26,7 +26,7 @@ Use the following unless the whole team updates `task-allocation.md` in a dedica
 | Frontend | React (Member 1) | Same in all docs |
 | **Backend API** | **Node.js + Express** (Member 2) | Official per `task-allocation.md` |
 | AI engine | Python + FastAPI (Member 3) | Same in all docs |
-| Database | MySQL (Member 4) | Same in all docs |
+| Database | MongoDB (Member 4) | Document database; models in backend + docs in `database/` |
 
 **REST contracts** in [integration-guide.md](./integration-guide.md) are backend-agnostic. Frontend and AI do not depend on Spring vs Node.
 
@@ -55,7 +55,7 @@ If the team later standardizes on **Spring Boot** for Member 2, revert the backe
 | 1 | Node.js LTS, npm |
 | 2 | Node.js LTS, npm, Express |
 | 3 | Python 3.11+, pip, FastAPI, pytest |
-| 4 | MySQL 8, Docker Desktop (for integration), Git |
+| 4 | MongoDB 7+ (local or Docker), Docker Desktop (for integration), Git |
 
 Jenkins, Kubernetes, Prometheus, and Grafana are **deployment-phase** tools (development plan Phase 8); local work can use Docker Compose first.
 

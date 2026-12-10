@@ -1,6 +1,6 @@
 # FinWise AI – CI/CD Pipeline
 
-This document preserves the **step-by-step pipeline** already recorded for FinWise AI and explains how to run it with the **four-module monorepo** (React, backend API, Python AI, MySQL). It does not change [development-plan.md](./development-plan.md) phases.
+This document preserves the **step-by-step pipeline** already recorded for FinWise AI and explains how to run it with the **four-module monorepo** (React, backend API, Python AI, MongoDB). It does not change [development-plan.md](./development-plan.md) phases.
 
 **Stack conflicts (Spring Boot vs Node.js):** see [technology-alignment.md](./technology-alignment.md).
 
@@ -150,7 +150,7 @@ Use the same tag across Kubernetes manifests for a given release.
 | frontend | 80 | `/` |
 | backend | 4000 | `/api` |
 | ai-engine | 8000 | internal only (ClusterIP) |
-| mysql | 3306 | internal only |
+| mongo | 27017 | internal only |
 
 AI engine should **not** be exposed publicly; only the backend calls it.
 
@@ -159,7 +159,7 @@ AI engine should **not** be exposed publicly; only the backend calls it.
 ## 7. Secrets and configuration
 
 - **Never** store production secrets in the Git repo.
-- Use Jenkins credentials, Kubernetes Secrets, or a vault for `JWT_SECRET`, `MYSQL_PASSWORD`, `LLM_API_KEY`, `AI_ENGINE_API_KEY`.
+- Use Jenkins credentials, Kubernetes Secrets, or a vault for `JWT_SECRET`, `MONGODB_URI`, `LLM_API_KEY`, `AI_ENGINE_API_KEY`.
 - Non-secret config via ConfigMaps (API URLs, feature flags).
 
 ---
