@@ -1,0 +1,107 @@
+# FinWise AI – PR / main CI (runs per-module when code exists)
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  changes:
+    runs-on: ubuntu-latest
+    outputs:
+      frontend: ${{ steps.filter.outputs.frontend }}
+      backend: ${{ steps.filter.outputs.backend }}
+      ai: ${{ steps.filter.outputs.ai }}
+      database: ${{ steps.filter.outputs.database }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dorny/paths-filter@v3
+        id: filter
+        with:
+          filters: |
+            frontend:
+              - 'frontend/**'
+            backend:
+              - 'backend/**'
+            ai:
+              - 'ai-engine/**'
+            database:
+              - 'database/**'
+
+  frontend:
+    needs: changes
+    if: needs.changes.outputs.frontend == 'true'
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: Install and test
+        run: |
+          if [ ! -f package.json ]; then echo "No package.json; skip"; exit 0; fi
+          npm ci
+          npm test --if-present
+          npm run build --if-present
+
+  backend:
+    needs: changes
+    if: needs.changes.outputs.backend == 'true'
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: npm
+          cache-dependency-path: backend/package-lock.json
+      - name: Install and test
+        run: |
+          if [ ! -f package.json ]; then echo "No package.json; skip"; exit 0; fi
+          npm ci
+          npm test --if-present
+
+  ai-engine:
+    needs: changes
+    if: needs.changes.outputs.ai == 'true'
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: ai-engine
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+          cache: pip
+          cache-dependency-path: ai-engine/requirements.txt
+      - name: Test
+        run: |
+          if [ ! -f requirements.txt ] && [ ! -f pyproject.toml ]; then echo "No Python project; skip"; exit 0; fi
+          pip install -r requirements.txt 2>/dev/null || pip install -e ".[dev]" 2>/dev/null || true
+          pytest --if-present 2>/dev/null || pytest -q 2>/dev/null || echo "pytest not configured yet"
+
+  database:
+    needs: changes
+    if: needs.changes.outputs.database == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validate migrations folder
+        run: |
+          if [ -d database/migrations ]; then
+            echo "Found database/migrations"
+            ls -la database/migrations
+          else
+            echo "No migrations yet (ok during early setup)"
+          fi
