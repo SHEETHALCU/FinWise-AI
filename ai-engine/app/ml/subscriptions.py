@@ -63,8 +63,8 @@ CATEGORY_KEYWORDS: dict[str, tuple[str, ...]] = {
 _NOISE_PATTERNS = (
     r"\*+\d+",
     r"#\d+",
-    r"\b(?:com|net|org|io|co)\b",
-    r"\b(?:monthly|annual|yearly|subscription|sub|bill|autopay|pos|ach|debit)\b",
+    r"\b(?:com|net|org|io|co|usa)\b",
+    r"\b(?:monthly|annual|yearly|subscription|sub|bill|autopay|pos|ach|debit|premium|basic|pro|plan|family|individual)\b",
     r"[^a-z0-9\s]",
 )
 

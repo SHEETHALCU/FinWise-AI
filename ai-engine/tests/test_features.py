@@ -9,9 +9,8 @@ client = TestClient(app)
 
 def _sample_transactions() -> list[dict]:
     txs: list[dict] = []
-    start = date(2026, 1, 1)
     for m in range(3):
-        base = start + timedelta(days=30 * m)
+        base = date(2026, m + 1, 1)
         txs.extend(
             [
                 {
