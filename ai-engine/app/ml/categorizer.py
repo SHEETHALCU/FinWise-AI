@@ -1,9 +1,7 @@
-from collections import Counter
+from collections import Counter, defaultdict
 from functools import lru_cache
-
-from sklearn.feature_extraction.text import TfidfVectorizer
-from sklearn.linear_model import LogisticRegression
-from sklearn.pipeline import Pipeline
+import math
+import re
 
 from app.schemas import CategorizedTransaction, CategorizeResponse, Transaction
 
@@ -64,19 +62,80 @@ _TRAINING_EXAMPLES: list[tuple[str, str]] = [
 ]
 
 
+class _PurePythonNaiveBayesClassifier:
+    """Pure-Python Multinomial Naive Bayes fallback when compiled sklearn DLLs are blocked."""
+
+    def __init__(self) -> None:
+        self.classes_: list[str] = []
+        self._class_log_prior: dict[str, float] = {}
+        self._word_counts: dict[str, Counter[str]] = defaultdict(Counter)
+        self._class_total_words: dict[str, int] = defaultdict(int)
+        self._vocab: set[str] = set()
+
+    @staticmethod
+    def _tokenize(text: str) -> list[str]:
+        tokens = re.findall(r"[a-z0-9]+", text.lower())
+        bigrams = [f"{tokens[i]}_{tokens[i + 1]}" for i in range(len(tokens) - 1)]
+        return tokens + bigrams
+
+    def fit(self, texts: list[str], labels: list[str]) -> "_PurePythonNaiveBayesClassifier":
+        label_counts = Counter(labels)
+        total_docs = len(labels)
+        self.classes_ = sorted(label_counts.keys())
+
+        for label, count in label_counts.items():
+            self._class_log_prior[label] = math.log(count / total_docs)
+
+        for text, label in zip(texts, labels):
+            tokens = self._tokenize(text)
+            self._word_counts[label].update(tokens)
+            self._class_total_words[label] += len(tokens)
+            self._vocab.update(tokens)
+        return self
+
+    def predict_proba(self, texts: list[str]) -> list[list[float]]:
+        vocab_size = max(1, len(self._vocab))
+        results: list[list[float]] = []
+
+        for text in texts:
+            tokens = self._tokenize(text)
+            log_probs: list[float] = []
+            for label in self.classes_:
+                lp = self._class_log_prior[label]
+                denom = self._class_total_words[label] + vocab_size
+                counts = self._word_counts[label]
+                for tok in tokens:
+                    lp += math.log((counts[tok] + 1.0) / denom)
+                log_probs.append(lp)
+
+            max_lp = max(log_probs)
+            exp_probs = [math.exp(lp - max_lp) for lp in log_probs]
+            total = sum(exp_probs)
+            results.append([p / total for p in exp_probs])
+
+        return results
+
+
 @lru_cache(maxsize=1)
-def _get_classifier() -> Pipeline:
-    """Train and cache a lightweight TF-IDF + LogisticRegression expense classifier."""
+def _get_classifier():
+    """Train and cache a TF-IDF + LogisticRegression classifier (with pure-Python fallback)."""
     texts = [text for text, _ in _TRAINING_EXAMPLES]
     labels = [label for _, label in _TRAINING_EXAMPLES]
-    pipeline = Pipeline(
-        [
-            ("tfidf", TfidfVectorizer(ngram_range=(1, 2), lowercase=True)),
-            ("clf", LogisticRegression(max_iter=500, C=2.0)),
-        ]
-    )
-    pipeline.fit(texts, labels)
-    return pipeline
+    try:
+        from sklearn.feature_extraction.text import TfidfVectorizer
+        from sklearn.linear_model import LogisticRegression
+        from sklearn.pipeline import Pipeline
+
+        pipeline = Pipeline(
+            [
+                ("tfidf", TfidfVectorizer(ngram_range=(1, 2), lowercase=True)),
+                ("clf", LogisticRegression(max_iter=500, C=2.0)),
+            ]
+        )
+        pipeline.fit(texts, labels)
+        return pipeline
+    except (ImportError, OSError):
+        return _PurePythonNaiveBayesClassifier().fit(texts, labels)
 
 
 def predict_category(tx: Transaction) -> tuple[str, float]:
@@ -93,7 +152,7 @@ def predict_category(tx: Transaction) -> tuple[str, float]:
 
     clf = _get_classifier()
     probs = clf.predict_proba([text])[0]
-    best_idx = int(probs.argmax())
+    best_idx = max(range(len(probs)), key=lambda i: probs[i])
     best_label = str(clf.classes_[best_idx])
     confidence = round(float(probs[best_idx]), 2)
 
