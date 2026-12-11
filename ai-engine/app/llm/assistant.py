@@ -25,6 +25,10 @@ _SYSTEM_PROMPT = (
 
 def answer_financial_question(request: AssistantChatRequest) -> AssistantChatResponse:
     """Answer user questions grounded in deterministic ML/analytics outputs."""
+    user_question = (request.question or request.message or "").strip()
+    if not user_question:
+        user_question = "Summarize my current financial health and savings opportunities."
+
     subs = detect_subscriptions(request.transactions)
     patterns = analyze_spending_patterns(request.transactions)
     budget = recommend_budget_and_savings(
@@ -51,13 +55,14 @@ def answer_financial_question(request: AssistantChatRequest) -> AssistantChatRes
             "debt_strategy_tip": budget.debt_strategy_tip,
         },
         "goals": [g.model_dump() for g in request.goals],
+        "extra_context": request.context or {},
     }
 
     llm = LLMClient()
     if llm.is_configured():
         user_prompt = (
             f"Verified Financial Summary:\n{json.dumps(context, indent=2)}\n\n"
-            f"User Question: {request.question}"
+            f"User Question: {user_question}"
         )
         answer = llm.generate_insight(_SYSTEM_PROMPT, user_prompt)
         return AssistantChatResponse(

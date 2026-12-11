@@ -23,6 +23,7 @@ class Transaction(BaseModel):
 class SubscriptionDetectRequest(BaseModel):
     """Request payload for recurring and duplicate subscription analysis."""
 
+    userId: Optional[str] = None
     transactions: list[Transaction]
 
 
@@ -212,7 +213,10 @@ class BudgetRecommendResponse(BaseModel):
 class AssistantChatRequest(BaseModel):
     """Request payload for the grounded AI Financial Assistant."""
 
-    question: str = Field(min_length=1)
+    userId: Optional[str] = None
+    question: Optional[str] = None
+    message: Optional[str] = None
+    context: Optional[dict] = None
     transactions: list[Transaction] = []
     monthly_income: Optional[float] = Field(default=None, gt=0)
     debts: list[DebtItem] = []

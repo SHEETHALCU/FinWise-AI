@@ -10,7 +10,11 @@ class LLMClient:
     """Thin wrapper around Google Gemini so the provider can be swapped easily."""
 
     def __init__(self, api_key: Optional[str] = None, model: Optional[str] = None) -> None:
-        self.api_key = api_key or os.getenv("GEMINI_API_KEY", "")
+        self.api_key = (
+            api_key
+            or os.getenv("GEMINI_API_KEY")
+            or os.getenv("LLM_API_KEY", "")
+        )
         self.model = model or os.getenv("LLM_MODEL", "gemini-2.5-flash")
 
     def is_configured(self) -> bool:
