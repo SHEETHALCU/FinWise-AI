@@ -76,17 +76,20 @@ jobs:
         working-directory: backend
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-java@v4
         with:
-          node-version: '20'
-      - name: Install and test
+          java-version: '21'
+          distribution: 'temurin'
+          cache: 'maven'
+          cache-dependency-path: backend/pom.xml
+      - name: Test and package
         run: |
-          if [ ! -f package.json ]; then
-            echo "No package.json yet; skipping backend tests."
+          if [ ! -f pom.xml ]; then
+            echo "No pom.xml yet; skipping backend tests."
             exit 0
           fi
-          if [ -f package-lock.json ]; then npm ci; else npm install; fi
-          npm test --if-present
+          chmod +x mvnw
+          ./mvnw -B verify
 
   ai-engine:
     needs: changes
