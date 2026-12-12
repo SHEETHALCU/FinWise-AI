@@ -41,7 +41,7 @@ database/
 
 - [x] ER diagram + collections (`docs/DATA-MODEL.md`)
 - [x] Index script (`indexes/create-indexes.mongodb.js`)
-- [x] Sample seeds (`seeds/sample-data.json`)
+- [x] Sample seeds (`seeds/sample-data.json`, `seeds/seed-finwise.mongodb.js`)
 - [x] `MONGODB_URI` in root `.env.example` (on `main`)
 - [ ] Team sign-off on field names (especially vs `ai-engine`)
 - [ ] Indexes applied locally on database `finwise`

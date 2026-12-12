@@ -17,26 +17,16 @@ Read this file first, then [DATA-MODEL.md](./DATA-MODEL.md).
    - [MongoDB Community Server](https://www.mongodb.com/try/download/community) **or** Docker Desktop.
    - [MongoDB Compass](https://www.mongodb.com/products/compass) (optional GUI).
 
-3. **Try Mongo locally** (15 min)
-
-   ```powershell
-   mongosh "mongodb://localhost:27017/finwise"
-   ```
-
-   In `mongosh`:
-
-   ```javascript
-   db.users.insertOne({ email: "demo@finwise.local", name: "Demo User", passwordHash: "PLACEHOLDER", createdAt: new Date() })
-   db.users.find()
-   ```
-
-4. **Apply indexes** (from repo root)
+3. **Create the database locally** (from repo root, indexes then seed)
 
    ```powershell
    mongosh "mongodb://localhost:27017/finwise" database/indexes/create-indexes.mongodb.js
+   mongosh "mongodb://localhost:27017/finwise" database/seeds/seed-finwise.mongodb.js
    ```
 
-5. **Share the model with Member 2** — point them to `database/docs/DATA-MODEL.md` or open a GitHub Issue: “Database model ready for Mongoose implementation.”
+   See [../seeds/README.md](../seeds/README.md). Confirm in Compass: database `finwise`, collections populated.
+
+4. **Share the model with Member 2** — point them to `database/docs/DATA-MODEL.md` or open a GitHub Issue: “Database model ready for Mongoose implementation.”
 
 **Phase 2 complete when:** model doc exists, indexes listed/applied, seeds exist, team agrees on field names.
 

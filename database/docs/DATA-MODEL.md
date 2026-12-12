@@ -184,6 +184,14 @@ mongosh "mongodb://localhost:27017/finwise" database/indexes/create-indexes.mong
 
 Script file: [../indexes/create-indexes.mongodb.js](../indexes/create-indexes.mongodb.js).
 
+## Seed dev data
+
+```powershell
+mongosh "mongodb://localhost:27017/finwise" database/seeds/seed-finwise.mongodb.js
+```
+
+Details: [../seeds/README.md](../seeds/README.md).
+
 ---
 
 ## Version history
