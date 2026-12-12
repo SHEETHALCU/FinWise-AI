@@ -170,7 +170,7 @@ sequenceDiagram
 
 ## 4. Proposed repository layout
 
-The repo is currently documentation-only. As implementation starts, use a **monorepo** so integration and CI stay in one place:
+The repo uses a **monorepo** (some modules may still be docs-only while others ship code). Layout for full integration:
 
 ```text
 FinWise-AI/
@@ -189,9 +189,10 @@ FinWise-AI/
 │   ├── app/
 │   └── README.md
 ├── database/                      # Member 4 – models docs, indexes, seeds
+│   ├── docs/                      # DATA-MODEL, GETTING-STARTED, integration notes
 │   ├── schemas/
 │   ├── indexes/
-│   ├── seeds/                     # Optional dev data
+│   ├── seeds/
 │   └── README.md
 ├── docker/                        # Dockerfiles & compose (integration)
 │   ├── docker-compose.yml

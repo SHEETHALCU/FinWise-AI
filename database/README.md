@@ -1,43 +1,51 @@
 # FinWise AI – Database & Integration (Member 4)
 
 **Stack:** MongoDB  
-**Branch:** `feature/database`
+**Git branch:** `feature/database` (see [docs/TEAM-WORKFLOW.md](./docs/TEAM-WORKFLOW.md))
 
-## Purpose
+---
 
-Data model design, collection indexes, seed data, Docker Compose integration, integration testing, CI/CD coordination.
+## Documentation map
 
-## Before you start
+| Read order | File |
+|------------|------|
+| 1 | [docs/GETTING-STARTED.md](./docs/GETTING-STARTED.md) |
+| 2 | [docs/DATA-MODEL.md](./docs/DATA-MODEL.md) — **ER diagram + collections** (share with backend) |
+| 3 | [docs/TEAM-WORKFLOW.md](./docs/TEAM-WORKFLOW.md) |
+| 4 | [docs/INTEGRATION-SMOKE-TEST.md](./docs/INTEGRATION-SMOKE-TEST.md) |
+| 5 | [docs/BACKEND-INTEGRATION.md](./docs/BACKEND-INTEGRATION.md) — MongoDB ↔ AI engine field mapping |
 
-1. [docs/project-architecture.md](../docs/project-architecture.md) (§2.4)
-2. [docs/ci-cd-pipeline.md](../docs/ci-cd-pipeline.md)
-3. [docs/integration-guide.md](../docs/integration-guide.md)
+## Project docs (repo root)
 
-## Layout
+- [docs/project-architecture.md](../docs/project-architecture.md) (§2.4)
+- [docs/integration-guide.md](../docs/integration-guide.md)
+- [Contribution.md](../Contribution.md)
+- [.env.example](../.env.example) → `MONGODB_URI`
 
-Document models and optional migration/seed scripts:
+---
+
+## Folder layout
 
 ```text
 database/
-├── schemas/          # JSON Schema docs or shared model descriptions (optional)
-├── indexes/          # Index definitions (e.g. createIndexes scripts)
-├── seeds/            # Optional dev seed data (JSON)
-└── README.md
+├── README.md
+├── docs/
+├── schemas/
+├── indexes/
+└── seeds/
 ```
 
-Example index script naming:
-
-```text
-indexes/users.js
-indexes/transactions.js
-```
-
-Backend (Member 2) typically owns **Mongoose models** under `backend/src/models/`; keep this folder for team-wide ER diagrams, seeds, and Mongo init used in Docker.
+---
 
 ## Deliverable checklist
 
-- [ ] Collection/model diagram linked or embedded here
-- [ ] `MONGODB_URI` documented in root `.env.example`
-- [ ] Indexes defined for userId + common query fields
-- [ ] Root `docker/docker-compose.yml` includes `mongo` when services exist
-- [ ] Integration smoke test documented
+- [x] ER diagram + collections (`docs/DATA-MODEL.md`)
+- [x] Index script (`indexes/create-indexes.mongodb.js`)
+- [x] Sample seeds (`seeds/sample-data.json`)
+- [x] `MONGODB_URI` in root `.env.example` (on `main`)
+- [ ] Team sign-off on field names (especially vs `ai-engine`)
+- [ ] Indexes applied locally on database `finwise`
+- [ ] `docker/docker-compose.yml` with `mongo` (Phase 6)
+- [ ] Smoke test with live backend (Phase 7)
+
+Member 2 implements **Mongoose** in `backend/` from `docs/DATA-MODEL.md`.

@@ -23,7 +23,7 @@ flowchart TD
 
 | Step | Branch | What “done” means |
 |------|--------|-------------------|
-| 1 | `feature/database` | Models/collections documented; indexes defined; ER diagram in `database/README.md`; `MONGODB_URI` in `.env.example` |
+| 1 | `feature/database` | Models/collections documented; indexes defined; ER diagram in `database/docs/DATA-MODEL.md`; `MONGODB_URI` in `.env.example` |
 | 2 | `feature/backend` | Auth + core REST for transactions, subscriptions (CRUD), health check `GET /api/v1/health` |
 | 3 | `feature/ai-engine` | `POST /v1/subscriptions/analyze` and `POST /v1/assistant/chat` with sample payloads |
 | 4 | `feature/frontend` | All screens call real APIs; use mocks only for local dev (`VITE_USE_MOCKS=true` or equivalent) until backend is merged |
