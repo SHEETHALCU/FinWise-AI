@@ -223,7 +223,7 @@ export default function Layout() {
               <Menu size={18} />
             </button>
             <div>
-              <h1 style={{ fontSize: 19, fontWeight: 700 }}>{pageTitle}</h1>
+              <h1 className="topbar-title">{pageTitle}</h1>
             </div>
           </div>
 
@@ -250,9 +250,10 @@ export default function Layout() {
                 type="button"
                 className="btn btn-ai btn-sm"
                 onClick={() => navigate('/assistant')}
+                aria-label="Ask FinWise AI"
               >
-                <Sparkles size={14} />
-                <span>Ask FinWise AI</span>
+                <Sparkles size={14} aria-hidden="true" />
+                <span className="topbar-ai-label">Ask FinWise AI</span>
               </button>
             )}
           </div>

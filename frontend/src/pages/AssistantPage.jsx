@@ -130,7 +130,13 @@ export default function AssistantPage() {
     try {
       const history = await assistantApi.getMessages('default');
       if (mountedRef.current) {
-        setMessages(history || []);
+        const loaded = history || [];
+        setMessages((prev) => {
+          if (prev.length === 0) return loaded;
+          const loadedIds = new Set(loaded.map((m) => m.id));
+          const extra = prev.filter((m) => !loadedIds.has(m.id));
+          return [...loaded, ...extra];
+        });
       }
     } catch (err) {
       if (mountedRef.current) {

@@ -67,7 +67,7 @@ export default function SubscriptionsPage() {
 
   return (
     <>
-      <section className="kpi-grid" style={{ gridTemplateColumns: 'repeat(3, minmax(0, 1fr))' }}>
+      <section className="kpi-grid-3">
         <div className="card">
           <div style={{ fontSize: 13, color: 'var(--text-muted)' }}>Active Monthly Spend</div>
           <div className="tabular-nums" style={{ fontSize: 26, fontWeight: 800, marginTop: 8 }}>
