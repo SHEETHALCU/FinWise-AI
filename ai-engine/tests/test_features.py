@@ -85,7 +85,7 @@ def test_categorize_endpoint() -> None:
 
 def test_spending_analysis_endpoint() -> None:
     resp = client.post(
-        "/api/v1/spending/analyze",
+        "/v1/spending/analyze",
         json={"transactions": _sample_transactions()},
     )
     assert resp.status_code == 200
@@ -93,6 +93,19 @@ def test_spending_analysis_endpoint() -> None:
     assert len(data["monthly_trends"]) == 3
     assert len(data["unusual_expenses"]) >= 1
     assert data["unusual_expenses"][0]["transaction_id"] == "food_spike"
+    assert data["forecast_next_month_spend"] > 0
+    assert data["spending_personality"] in {
+        "high_saver",
+        "balanced_saver",
+        "weekend_spender",
+        "lifestyle_spender",
+        "impulse_spender",
+        "tight_budget",
+    }
+    assert data["weekend_vs_weekday"]["weekend_tx_count"] + data["weekend_vs_weekday"]["weekday_tx_count"] > 0
+    assert len(data["category_trends"]) >= 1
+    assert len(data["insights"]) >= 1
+    assert data["model_used"] in {"isolation_forest+zscore", "zscore+iqr_fallback"}
 
 
 def test_budget_recommend_endpoint() -> None:

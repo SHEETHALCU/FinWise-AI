@@ -138,14 +138,40 @@ class UnusualExpense(BaseModel):
     reason: str
 
 
+class WeekendWeekdaySplit(BaseModel):
+    """Comparison of weekend (Sat-Sun) vs weekday (Mon-Fri) spending."""
+
+    weekend_total: float
+    weekday_total: float
+    weekend_share_pct: float
+    weekend_tx_count: int
+    weekday_tx_count: int
+
+
+class CategoryTrend(BaseModel):
+    """Trend direction for a spending category across recent months."""
+
+    category: str
+    latest_month_spend: float
+    prior_monthly_avg: float
+    change_pct: float
+    trend: Literal["increasing", "decreasing", "stable"]
+
+
 class SpendingAnalysisResponse(BaseModel):
-    """Response payload for spending trends and anomalies."""
+    """Response payload for spending trends, behavioral insights, and anomalies."""
 
     monthly_trends: list[MonthlySpend]
     category_breakdown: list[CategorySpend]
     unusual_expenses: list[UnusualExpense]
     average_monthly_spend: float
     savings_rate_pct: float
+    forecast_next_month_spend: float = 0.0
+    spending_personality: str = "balanced"
+    weekend_vs_weekday: Optional[WeekendWeekdaySplit] = None
+    category_trends: list[CategoryTrend] = []
+    insights: list[str] = []
+    model_used: str = "zscore+iqr_fallback"
 
 
 # --- Feature 4: Budget & Savings Recommendations ---

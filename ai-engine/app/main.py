@@ -53,6 +53,7 @@ def categorize_user_transactions(
 
 
 @app.post("/api/v1/spending/analyze", response_model=SpendingAnalysisResponse)
+@app.post("/v1/spending/analyze", response_model=SpendingAnalysisResponse)
 def analyze_user_spending(
     payload: SpendingAnalysisRequest,
 ) -> SpendingAnalysisResponse:
