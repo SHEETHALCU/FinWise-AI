@@ -115,7 +115,7 @@ class _PurePythonNaiveBayesClassifier:
 
         return results
 
-
+#_get_classifier — trains and caches a scikit-learn TfidfVectorizer + LogisticRegression pipeline (with _PurePythonNaiveBayesClassifier fallback if compiled DLLs are blocked).
 @lru_cache(maxsize=1)
 def _get_classifier():
     """Train and cache a TF-IDF + LogisticRegression classifier (with pure-Python fallback)."""
@@ -137,7 +137,7 @@ def _get_classifier():
     except (ImportError, OSError):
         return _PurePythonNaiveBayesClassifier().fit(texts, labels)
 
-
+#predict_category & categorize_transactions — predicts food, shopping, travel, entertainment, bills, healthcare, income, or other with confidence scores.
 def predict_category(tx: Transaction) -> tuple[str, float]:
     """Predict category and confidence for a single transaction."""
     if tx.category:
