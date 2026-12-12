@@ -1,0 +1,36 @@
+{
+  "_comment": "Import manually or via a seed script once backend exists. IDs are examples; MongoDB will generate ObjectIds on insert.",
+  "users": [
+    {
+      "email": "demo@finwise.local",
+      "name": "Demo User",
+      "passwordHash": "REPLACE_WITH_BCRYPT_FROM_BACKEND",
+      "createdAt": "2025-12-01T00:00:00.000Z",
+      "updatedAt": "2025-12-01T00:00:00.000Z"
+    }
+  ],
+  "transactions_example_for_same_user": [
+    {
+      "type": "expense",
+      "amount": 9.99,
+      "category": "subscriptions",
+      "description": "STREAMING SERVICE MONTHLY",
+      "date": "2025-11-01T00:00:00.000Z"
+    },
+    {
+      "type": "expense",
+      "amount": 9.99,
+      "category": "subscriptions",
+      "description": "STREAMING SERVICE MONTHLY",
+      "date": "2025-12-01T00:00:00.000Z"
+    },
+    {
+      "type": "income",
+      "amount": 3000,
+      "category": "salary",
+      "description": "Monthly salary",
+      "date": "2025-12-01T00:00:00.000Z"
+    }
+  ],
+  "note_for_member_3": "Recurring 9.99 subscription rows help test subscription detection."
+}
