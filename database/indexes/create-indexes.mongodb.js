@@ -36,9 +36,10 @@ finwise.assistant_sessions.createIndex(
   { name: "assistant_sessions_userId_updatedAt" }
 );
 
+// List messages for a session scoped to the owning user (auth + sort by time)
 finwise.assistant_messages.createIndex(
-  { sessionId: 1, createdAt: 1 },
-  { name: "assistant_messages_sessionId_createdAt" }
+  { userId: 1, sessionId: 1, createdAt: 1 },
+  { name: "assistant_messages_userId_sessionId_createdAt" }
 );
 
 print("FinWise indexes created on database: " + dbName);

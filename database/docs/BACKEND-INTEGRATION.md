@@ -45,4 +45,4 @@ When persisting `POST /v1/subscriptions/analyze` (or `/api/v1/subscriptions/dete
 
 ---
 
-**Action:** Member 4 + Member 2 review this table before locking `@Document` classes; Member 3 confirms AI field names in `ai-engine/app/schemas.py`.
+**Action:** Member 3 confirms AI field names in `ai-engine/app/schemas.py`. Money/date rules: [DATA-MODEL.md](./DATA-MODEL.md) v1.1 + [SPRING-DATA-MONGODB.md](./SPRING-DATA-MONGODB.md).

@@ -1,4 +1,4 @@
-# FinWise AI – MongoDB data model (draft v1)
+# FinWise AI – MongoDB data model (v1.1)
 
 **Owner:** Member 4 (Database & Integration)  
 **Consumers:** Member 2 (Spring Data MongoDB + REST APIs), Member 3 (reads transactions via API only)
@@ -29,10 +29,40 @@ erDiagram
 |------|---------|
 | Collection names | lowercase plural: `users`, `transactions` |
 | IDs | MongoDB `_id`; foreign key field `userId` |
-| Money | `Decimal128` or **Number** (team: use Number in v1, round in UI) |
-| Dates | ISO `Date` |
-| Timestamps | `createdAt`, `updatedAt` on all main collections |
+| Money | **Decimal128** in BSON ↔ **`java.math.BigDecimal`** in Spring (see below) |
+| Calendar dates | **LocalDate** semantics (transaction day, renewals, deadlines) |
+| Timestamps | **Instant** semantics (`createdAt`, `updatedAt`, message times) |
 | Enums | string fields with allowed values documented below |
+
+### Money (final — Member 2 / Spring Data MongoDB)
+
+| BSON (MongoDB) | Java (`@Document`) | Fields |
+|----------------|-------------------|--------|
+| `Decimal128` | `BigDecimal` | `amount`, `limitAmount`, `principal`, `balance`, `targetAmount`, `currentAmount` |
+
+- **Currency:** USD assumed for v1; store **amounts only** (no currency column until i18n).
+- **Scale:** Use **2 decimal places** at API/UI boundaries (`setScale(2, RoundingMode.HALF_IGN)` when persisting or in DTO mapping).
+- **Not money:** `confidence` (0–1) and `interestRate` (annual %, e.g. `5.25`) → `BigDecimal` with appropriate scale, or `Double` if Member 2 prefers; default here: **`BigDecimal`** for `interestRate`, **`Double`** for `confidence`.
+
+Spring Data MongoDB maps `BigDecimal` to **Decimal128** by default. Do not use `double`/`Double` for persisted money fields.
+
+### Date & time (final)
+
+| Semantics | Java type | BSON | Example fields |
+|-----------|-----------|------|----------------|
+| **UTC instant** (audit / chat event time) | `Instant` | `Date` (UTC) | `createdAt`, `updatedAt` on all collections; `assistant_messages.createdAt` |
+| **Calendar date** (no time-of-day) | `LocalDate` | `Date` at **00:00:00.000 UTC** for that day (Spring default converter) | `transactions.date`, `subscriptions.nextRenewal`, `debts.dueDate`, `financial_goals.deadline` |
+
+- API JSON: instants as ISO-8601 UTC (`2025-12-01T10:15:30Z`); calendar dates as **`YYYY-MM-DD`**.
+- Do not mix `LocalDateTime` for domain dates in v1.
+
+### `assistant_messages` index (final)
+
+Compound index: **`{ userId: 1, sessionId: 1, createdAt: 1 }`**.
+
+- Every read must filter by authenticated **`userId`** and **`sessionId`** (defense in depth; `userId` is denormalized on each message).
+- Supports chronological history inside a session for one user.
+- Replaces `{ sessionId: 1, createdAt: 1 }` only (session-only index removed so queries stay user-scoped).
 
 ---
 
@@ -44,8 +74,8 @@ erDiagram
 | `email` | string | yes | unique, lowercase |
 | `passwordHash` | string | yes | bcrypt from backend only |
 | `name` | string | yes | |
-| `createdAt` | Date | yes | |
-| `updatedAt` | Date | yes | |
+| `createdAt` | Date (Instant) | yes | |
+| `updatedAt` | Date (Instant) | yes | |
 
 **Indexes:** unique `{ email: 1 }`
 
@@ -68,13 +98,13 @@ erDiagram
 | Field | Type | Required | Notes |
 |-------|------|----------|--------|
 | `userId` | ObjectId | yes | ref `users` |
-| `amount` | number | yes | positive value; use `type` for direction |
+| `amount` | Decimal128 | yes | `BigDecimal`; positive; use `type` for direction |
 | `type` | string | yes | `income` \| `expense` |
 | `category` | string | yes | e.g. `subscriptions`, `salary`, `food` |
 | `description` | string | no | merchant / note |
-| `date` | Date | yes | transaction date |
-| `createdAt` | Date | yes | |
-| `updatedAt` | Date | yes | |
+| `date` | Date (LocalDate) | yes | calendar transaction date |
+| `createdAt` | Date (Instant) | yes | |
+| `updatedAt` | Date (Instant) | yes | |
 
 **Indexes:** `{ userId: 1, date: -1 }`, `{ userId: 1, category: 1 }`
 
@@ -86,14 +116,14 @@ erDiagram
 |-------|------|----------|--------|
 | `userId` | ObjectId | yes | |
 | `name` | string | yes | e.g. Netflix |
-| `amount` | number | yes | per billing cycle |
+| `amount` | Decimal128 | yes | `BigDecimal`; per billing cycle |
 | `billingCycle` | string | yes | `monthly` \| `yearly` \| `weekly` |
-| `nextRenewal` | Date | no | |
+| `nextRenewal` | Date (LocalDate) | no | |
 | `status` | string | yes | `active` \| `cancelled` \| `forgotten` |
 | `sourceTransactionIds` | ObjectId[] | no | links to `transactions` |
-| `confidence` | number | no | 0–1 from AI detection |
-| `createdAt` | Date | yes | |
-| `updatedAt` | Date | yes | |
+| `confidence` | double | no | 0–1 from AI detection |
+| `createdAt` | Date (Instant) | yes | |
+| `updatedAt` | Date (Instant) | yes | |
 
 **Indexes:** `{ userId: 1, status: 1 }`
 
@@ -105,10 +135,10 @@ erDiagram
 |-------|------|----------|--------|
 | `userId` | ObjectId | yes | |
 | `category` | string | yes | matches transaction categories |
-| `limitAmount` | number | yes | |
+| `limitAmount` | Decimal128 | yes | `BigDecimal` |
 | `period` | string | yes | `YYYY-MM` |
-| `createdAt` | Date | yes | |
-| `updatedAt` | Date | yes | |
+| `createdAt` | Date (Instant) | yes | |
+| `updatedAt` | Date (Instant) | yes | |
 
 **Indexes:** unique compound `{ userId: 1, category: 1, period: 1 }`
 
@@ -120,12 +150,12 @@ erDiagram
 |-------|------|----------|--------|
 | `userId` | ObjectId | yes | |
 | `name` | string | yes | |
-| `principal` | number | yes | original amount |
-| `balance` | number | yes | remaining |
-| `interestRate` | number | no | annual % |
-| `dueDate` | Date | no | |
-| `createdAt` | Date | yes | |
-| `updatedAt` | Date | yes | |
+| `principal` | Decimal128 | yes | `BigDecimal`; original amount |
+| `balance` | Decimal128 | yes | `BigDecimal`; remaining |
+| `interestRate` | Decimal128 | no | `BigDecimal`; annual % (e.g. `5.25`) |
+| `dueDate` | Date (LocalDate) | no | |
+| `createdAt` | Date (Instant) | yes | |
+| `updatedAt` | Date (Instant) | yes | |
 
 **Indexes:** `{ userId: 1 }`
 
@@ -137,11 +167,11 @@ erDiagram
 |-------|------|----------|--------|
 | `userId` | ObjectId | yes | |
 | `title` | string | yes | |
-| `targetAmount` | number | yes | |
-| `currentAmount` | number | yes | default 0 |
-| `deadline` | Date | no | |
-| `createdAt` | Date | yes | |
-| `updatedAt` | Date | yes | |
+| `targetAmount` | Decimal128 | yes | `BigDecimal` |
+| `currentAmount` | Decimal128 | yes | `BigDecimal`; default 0 |
+| `deadline` | Date (LocalDate) | no | |
+| `createdAt` | Date (Instant) | yes | |
+| `updatedAt` | Date (Instant) | yes | |
 
 **Indexes:** `{ userId: 1 }`
 
@@ -153,8 +183,8 @@ erDiagram
 |-------|------|----------|--------|
 | `userId` | ObjectId | yes | |
 | `title` | string | no | optional label |
-| `createdAt` | Date | yes | |
-| `updatedAt` | Date | yes | |
+| `createdAt` | Date (Instant) | yes | |
+| `updatedAt` | Date (Instant) | yes | |
 
 **Indexes:** `{ userId: 1, updatedAt: -1 }`
 
@@ -168,9 +198,9 @@ erDiagram
 | `userId` | ObjectId | yes | denormalized for security checks |
 | `role` | string | yes | `user` \| `assistant` |
 | `content` | string | yes | |
-| `createdAt` | Date | yes | |
+| `createdAt` | Date (Instant) | yes | |
 
-**Indexes:** `{ sessionId: 1, createdAt: 1 }`
+**Indexes:** `{ userId: 1, sessionId: 1, createdAt: 1 }`
 
 ---
 
@@ -199,5 +229,6 @@ Details: [../seeds/README.md](../seeds/README.md).
 | Version | Date | Change |
 |---------|------|--------|
 | v1 draft | 2025-12 | Initial collections for FinWise AI Phase 2 |
+| v1.1 | 2025-12 | Final money (`BigDecimal`/Decimal128), `LocalDate` vs `Instant`, `assistant_messages` index |
 
 When fields change, bump version here and notify Member 2 before they merge API changes.

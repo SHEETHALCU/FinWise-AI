@@ -1,106 +1,142 @@
 # Spring Data MongoDB – implementation guide (Member 2)
 
-Aligns with [backend/README.md](../../backend/README.md) (PR **#9** / `feature/backend`): **Java 21**, **Spring Boot 4.2**, **Spring Data MongoDB**, **`MONGODB_URI`**.
+Aligns with [backend/README.md](../../backend/README.md): **Java 21**, **Spring Boot 4.2**, **Spring Data MongoDB**, **`MONGODB_URI`**.
 
-Document shapes are defined in [DATA-MODEL.md](./DATA-MODEL.md). Collection names and field names in MongoDB **must match** that spec.
+**Single source of truth for fields:** [DATA-MODEL.md](./DATA-MODEL.md) (v1.1 — money, dates, indexes).
 
 ---
 
 ## Connection
 
-Root [.env.example](../../.env.example):
-
-```properties
-MONGODB_URI=mongodb://localhost:27017/finwise
-```
-
-In Spring Boot `application.properties` or env:
-
 ```properties
 spring.data.mongodb.uri=${MONGODB_URI}
 ```
 
+From [.env.example](../../.env.example): `mongodb://localhost:27017/finwise`
+
 ---
 
-## Suggested package layout
+## Money mapping (confirmed)
+
+| MongoDB BSON | Java |
+|--------------|------|
+| `Decimal128` | `java.math.BigDecimal` |
+
+**Money fields** (all `BigDecimal`, scale 2 at API boundary):
+
+- `TransactionDocument.amount`
+- `SubscriptionDocument.amount`
+- `BudgetDocument.limitAmount`
+- `DebtDocument.principal`, `balance`
+- `FinancialGoalDocument.targetAmount`, `currentAmount`
+- `DebtDocument.interestRate` (percent, not currency — still `BigDecimal`)
+
+**Non-money decimals:**
+
+- `SubscriptionDocument.confidence` → `Double` (0–1)
+
+Example entity fragment:
+
+```java
+import java.math.BigDecimal;
+import java.time.Instant;
+import java.time.LocalDate;
+import org.bson.types.ObjectId;
+import org.springframework.data.annotation.Id;
+import org.springframework.data.mongodb.core.mapping.Document;
+
+@Document(collection = "transactions")
+public class TransactionDocument {
+  @Id private ObjectId id;
+  private ObjectId userId;
+  private BigDecimal amount;
+  private String type;
+  private String category;
+  private String description;
+  private LocalDate date;
+  private Instant createdAt;
+  private Instant updatedAt;
+}
+```
+
+Spring Data MongoDB converts `BigDecimal` ↔ `Decimal128` without `@Field` in typical setups.
+
+---
+
+## Date & time mapping (confirmed)
+
+| Semantics | Java | Example fields |
+|-----------|------|----------------|
+| UTC instant | `java.time.Instant` | `createdAt`, `updatedAt`; `AssistantMessageDocument.createdAt` |
+| Calendar date only | `java.time.LocalDate` | `TransactionDocument.date`, `nextRenewal`, `dueDate`, `deadline` |
+
+**JSON API:**
+
+- `Instant` → ISO-8601 with timezone (`...Z`)
+- `LocalDate` → `YYYY-MM-DD`
+
+Configure Jackson JavaTimeModule as usual for Spring Boot 4.
+
+---
+
+## `assistant_messages` index & queries
+
+Index (created by [create-indexes.mongodb.js](../indexes/create-indexes.mongodb.js)):
 
 ```text
-backend/src/main/java/.../finwise/
-├── FinWiseApplication.java
-├── config/SecurityConfig.java
-├── document/          # @Document entities
-├── repository/        # MongoRepository interfaces
-├── service/
-├── web/               # @RestController /api/v1/*
-└── integration/ai/    # WebClient → ai-engine
+{ userId: 1, sessionId: 1, createdAt: 1 }
 ```
+
+**Repository query pattern** (always include `userId` from security context):
+
+```java
+findByUserIdAndSessionIdOrderByCreatedAtAsc(ObjectId userId, ObjectId sessionId);
+```
+
+Do not expose message listing without matching both `userId` and `sessionId`.
 
 ---
 
 ## `@Document` ↔ collection mapping
 
-| Java class (suggested) | `@Document(collection = "...")` | Notes |
-|------------------------|-----------------------------------|--------|
-| `UserDocument` | `users` | Unique index on `email` |
-| `TransactionDocument` | `transactions` | `ObjectId userId` |
-| `SubscriptionDocument` | `subscriptions` | `List<ObjectId> sourceTransactionIds` |
-| `BudgetDocument` | `budgets` | Compound unique: user + category + period |
-| `DebtDocument` | `debts` | |
-| `FinancialGoalDocument` | `financial_goals` | |
-| `AssistantSessionDocument` | `assistant_sessions` | |
-| `AssistantMessageDocument` | `assistant_messages` | |
-
-Use `@Id` for MongoDB `_id`. Use `@Indexed` / `@CompoundIndex` where [DATA-MODEL.md](./DATA-MODEL.md) lists indexes (or rely on [create-indexes.mongodb.js](../indexes/create-indexes.mongodb.js) for dev).
+| Java class (suggested) | Collection |
+|------------------------|------------|
+| `UserDocument` | `users` |
+| `TransactionDocument` | `transactions` |
+| `SubscriptionDocument` | `subscriptions` |
+| `BudgetDocument` | `budgets` |
+| `DebtDocument` | `debts` |
+| `FinancialGoalDocument` | `financial_goals` |
+| `AssistantSessionDocument` | `assistant_sessions` |
+| `AssistantMessageDocument` | `assistant_messages` |
 
 ---
 
-## Field naming (camelCase in Java = camelCase in BSON)
+## Frontend DTO aliases
 
-Spring Data maps Java property names to document fields by default. Keep names identical to DATA-MODEL:
+Map in controllers; **do not** rename BSON fields:
 
-| Document field | Java type (suggested) |
-|----------------|------------------------|
-| `userId` | `ObjectId` |
-| `email`, `passwordHash`, `name` | `String` |
-| `amount`, `limitAmount`, `balance` | `Double` or `BigDecimal` |
-| `type` | `String` (`income` / `expense`) |
-| `date`, `deadline`, `nextRenewal` | `Instant` or `LocalDate` (team: pick one, use consistently) |
-| `createdAt`, `updatedAt` | `Instant` |
-
----
-
-## Frontend REST JSON (live mode)
-
-Mock UI in `frontend/` uses some different names. Map in **DTOs / controllers**, not in MongoDB:
-
-| MongoDB / `@Document` | Frontend / API response (optional alias) |
-|---------------------|------------------------------------------|
+| Stored field | Frontend alias |
+|--------------|----------------|
 | `limitAmount` | `limit` |
-| `title` (goals) | `name` |
+| `title` | `name` |
 | `deadline` | `targetDate` |
 | `interestRate` | `apr` |
-| (add later) `minimumPayment` on debts | `minimumPayment` |
-
-Store **canonical** fields per DATA-MODEL; transform for API if the frontend expects aliases.
-
----
-
-## AI integration
-
-See [BACKEND-INTEGRATION.md](./BACKEND-INTEGRATION.md). Backend loads `TransactionDocument` rows, maps to `ai-engine` `Transaction` Pydantic model, calls `/v1/subscriptions/analyze` (or `/api/v1/subscriptions/detect`), then persists `SubscriptionDocument`.
 
 ---
 
 ## Dev database
-
-Member 4 provides indexes + seed:
 
 ```powershell
 mongosh "mongodb://localhost:27017/finwise" database/indexes/create-indexes.mongodb.js
 mongosh "mongodb://localhost:27017/finwise" database/seeds/seed-finwise.mongodb.js
 ```
 
-`GET /api/v1/health` should verify MongoDB connectivity once implemented.
+Re-run index script after v1.1 to replace old `assistant_messages` index if it exists:
+
+```javascript
+db.assistant_messages.dropIndex("assistant_messages_sessionId_createdAt")
+```
 
 ---
 
@@ -108,4 +144,3 @@ mongosh "mongodb://localhost:27017/finwise" database/seeds/seed-finwise.mongodb.
 
 - [DATA-MODEL.md](./DATA-MODEL.md)
 - [BACKEND-INTEGRATION.md](./BACKEND-INTEGRATION.md)
-- [docs/integration-guide.md](../../docs/integration-guide.md)
