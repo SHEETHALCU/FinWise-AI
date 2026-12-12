@@ -22,7 +22,7 @@ _SYSTEM_PROMPT = (
     "Be concise, actionable, and encouraging."
 )
 
-
+#answer_financial_question — grounds the LLM with verified JSON summaries from modules 1–4, with _build_deterministic_answer as fallback when no API key is set.
 def answer_financial_question(request: AssistantChatRequest) -> AssistantChatResponse:
     """Answer user questions grounded in deterministic ML/analytics outputs."""
     user_question = (request.question or request.message or "").strip()
