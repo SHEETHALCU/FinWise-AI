@@ -1,9 +1,10 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertCircle,
   CheckCircle2,
   Copy,
   RefreshCw,
+  RotateCcw,
   Sparkles,
   Trash2,
 } from 'lucide-react';
@@ -20,13 +21,48 @@ const STATUS_FILTERS = [
 
 export default function SubscriptionsPage() {
   const [subscriptions, setSubscriptions] = useState([]);
+  const [loadingList, setLoadingList] = useState(true);
+  const [loadError, setLoadError] = useState('');
+
   const [filter, setFilter] = useState('all');
   const [scanning, setScanning] = useState(false);
   const [scanBanner, setScanBanner] = useState('');
+  const [actionError, setActionError] = useState('');
+  const [updatingIds, setUpdatingIds] = useState({});
+
+  const mountedRef = useRef(true);
+  const scanningRef = useRef(false);
+  const updatingRef = useRef(new Set());
 
   useEffect(() => {
-    subscriptionsApi.list().then(setSubscriptions);
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+    };
   }, []);
+
+  const loadSubscriptions = useCallback(async () => {
+    setLoadingList(true);
+    setLoadError('');
+    try {
+      const items = await subscriptionsApi.list();
+      if (mountedRef.current) {
+        setSubscriptions(items || []);
+      }
+    } catch (err) {
+      if (mountedRef.current) {
+        setLoadError(err?.message || 'Unable to load subscriptions. Please try again.');
+      }
+    } finally {
+      if (mountedRef.current) {
+        setLoadingList(false);
+      }
+    }
+  }, []);
+
+  useEffect(() => {
+    loadSubscriptions();
+  }, [loadSubscriptions]);
 
   const summary = useMemo(
     () => calculateSubscriptionSummary(subscriptions),
@@ -44,25 +80,67 @@ export default function SubscriptionsPage() {
   }, [subscriptions, filter]);
 
   const handleRefreshScan = async () => {
+    if (scanningRef.current || loadingList) return;
+
+    scanningRef.current = true;
     setScanning(true);
     setScanBanner('');
+    setActionError('');
+
     try {
       const res = await subscriptionsApi.refreshAnalysis();
+      if (!mountedRef.current) return;
       if (res?.subscriptions) {
         setSubscriptions(res.subscriptions);
       } else {
         const refreshed = await subscriptionsApi.list();
-        setSubscriptions(refreshed);
+        if (!mountedRef.current) return;
+        setSubscriptions(refreshed || []);
       }
       setScanBanner('AI recurrence & duplicate scan completed.');
+    } catch (err) {
+      if (mountedRef.current) {
+        setActionError(
+          `Could not run AI subscription scan: ${err?.message || 'Please try again.'}`
+        );
+      }
     } finally {
-      setScanning(false);
+      scanningRef.current = false;
+      if (mountedRef.current) {
+        setScanning(false);
+      }
     }
   };
 
   const handleStatusChange = async (id, nextStatus) => {
-    const updated = await subscriptionsApi.updateStatus(id, nextStatus);
-    setSubscriptions((prev) => prev.map((s) => (s.id === id ? updated : s)));
+    if (updatingRef.current.has(id)) return;
+
+    updatingRef.current.add(id);
+    setUpdatingIds((prev) => ({ ...prev, [id]: true }));
+    setActionError('');
+
+    try {
+      const updated = await subscriptionsApi.updateStatus(id, nextStatus);
+      if (!mountedRef.current) return;
+      if (updated) {
+        setSubscriptions((prev) => prev.map((s) => (s.id === id ? updated : s)));
+      }
+    } catch (err) {
+      if (mountedRef.current) {
+        setActionError(
+          `Could not update subscription: ${err?.message || 'Please try again.'}`
+        );
+      }
+    } finally {
+      updatingRef.current.delete(id);
+      if (mountedRef.current) {
+        setUpdatingIds((prev) => {
+          const next = { ...prev };
+          delete next[id];
+          return next;
+        });
+      }
+    }
   };
 
   return (
@@ -106,9 +184,51 @@ export default function SubscriptionsPage() {
         </div>
       </section>
 
+      {loadError && (
+        <div
+          className="alert-banner alert-danger"
+          role="alert"
+          style={{ alignItems: 'center', justifyContent: 'space-between' }}
+        >
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+            <AlertCircle size={18} aria-hidden="true" style={{ flexShrink: 0 }} />
+            <span>Could not load subscriptions: {loadError}</span>
+          </div>
+          <button
+            type="button"
+            className="btn btn-secondary btn-sm"
+            onClick={loadSubscriptions}
+            disabled={loadingList}
+          >
+            <RotateCcw size={13} aria-hidden="true" />
+            <span>Retry</span>
+          </button>
+        </div>
+      )}
+
+      {actionError && (
+        <div
+          className="alert-banner alert-danger"
+          role="alert"
+          style={{ alignItems: 'center', justifyContent: 'space-between' }}
+        >
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+            <AlertCircle size={18} aria-hidden="true" style={{ flexShrink: 0 }} />
+            <span>{actionError}</span>
+          </div>
+          <button
+            type="button"
+            className="btn btn-ghost btn-sm"
+            onClick={() => setActionError('')}
+          >
+            Dismiss
+          </button>
+        </div>
+      )}
+
       {scanBanner && (
         <div className="alert-banner alert-ai">
-          <Sparkles size={18} />
+          <Sparkles size={18} aria-hidden="true" />
           <span>{scanBanner}</span>
         </div>
       )}
@@ -137,122 +257,138 @@ export default function SubscriptionsPage() {
             type="button"
             className="btn btn-ai btn-sm"
             onClick={handleRefreshScan}
-            disabled={scanning}
+            disabled={scanning || loadingList}
           >
-            <RefreshCw size={14} />
+            <RefreshCw size={14} aria-hidden="true" />
             <span>{scanning ? 'Analyzing...' : 'Run AI Subscription Scan'}</span>
           </button>
         </div>
 
-        <div className="table-wrap">
-          <table className="data-table">
-            <thead>
-              <tr>
-                <th>Service</th>
-                <th>Status &amp; AI Signal</th>
-                <th>Next Renewal</th>
-                <th>Monthly Cost</th>
-                <th style={{ textAlign: 'right' }}>Action</th>
-              </tr>
-            </thead>
-            <tbody>
-              {filtered.map((sub) => {
-                const days = daysUntil(sub.nextRenewalDate);
-                return (
-                  <tr key={sub.id}>
-                    <td>
-                      <div style={{ fontWeight: 700 }}>{sub.name}</div>
-                      <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>
-                        {sub.category} • AI confidence {Math.round((sub.confidence || 0.9) * 100)}%
-                      </div>
-                    </td>
-
-                    <td style={{ maxWidth: 340 }}>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 4 }}>
-                        {sub.status === 'unused' && (
-                          <span className="badge badge-danger">
-                            <AlertCircle size={12} /> Unused ({sub.lastUsedDaysAgo}d)
-                          </span>
-                        )}
-                        {sub.status === 'duplicate' && (
-                          <span className="badge badge-warning">
-                            <Copy size={12} /> Duplicate of {sub.duplicateOf}
-                          </span>
-                        )}
-                        {sub.status === 'active' && (
-                          <span className="badge badge-success">
-                            <CheckCircle2 size={12} /> Active
-                          </span>
-                        )}
-                        {sub.status === 'cancelled' && (
-                          <span className="badge badge-neutral">Cancelled</span>
-                        )}
-                      </div>
-                      <div style={{ fontSize: 12, color: 'var(--text-secondary)' }}>
-                        {sub.aiInsight}
-                      </div>
-                    </td>
-
-                    <td>
-                      <div>{formatDate(sub.nextRenewalDate)}</div>
-                      {days !== null && days >= 0 && sub.status !== 'cancelled' && (
-                        <div style={{ fontSize: 12, color: days <= 5 ? 'var(--color-warning)' : 'var(--text-muted)' }}>
-                          In {days} days
+        {loadingList ? (
+          <div
+            role="status"
+            aria-live="polite"
+            style={{ textAlign: 'center', padding: 32, color: 'var(--text-muted)' }}
+          >
+            Loading subscriptions...
+          </div>
+        ) : (
+          <div className="table-wrap">
+            <table className="data-table">
+              <thead>
+                <tr>
+                  <th>Service</th>
+                  <th>Status &amp; AI Signal</th>
+                  <th>Next Renewal</th>
+                  <th>Monthly Cost</th>
+                  <th style={{ textAlign: 'right' }}>Action</th>
+                </tr>
+              </thead>
+              <tbody>
+                {filtered.map((sub) => {
+                  const days = daysUntil(sub.nextRenewalDate);
+                  const isUpdating = Boolean(updatingIds[sub.id]);
+                  return (
+                    <tr key={sub.id}>
+                      <td>
+                        <div style={{ fontWeight: 700 }}>{sub.name}</div>
+                        <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>
+                          {sub.category} • AI confidence {Math.round((sub.confidence || 0.9) * 100)}%
                         </div>
-                      )}
-                    </td>
+                      </td>
 
-                    <td className="tabular-nums" style={{ fontWeight: 700 }}>
-                      {formatExactCurrency(sub.amount)}
-                      <span style={{ fontSize: 11, color: 'var(--text-muted)', fontWeight: 400 }}>
-                        /mo
-                      </span>
-                    </td>
+                      <td style={{ maxWidth: 340 }}>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 4 }}>
+                          {sub.status === 'unused' && (
+                            <span className="badge badge-danger">
+                              <AlertCircle size={12} aria-hidden="true" /> Unused ({sub.lastUsedDaysAgo}d)
+                            </span>
+                          )}
+                          {sub.status === 'duplicate' && (
+                            <span className="badge badge-warning">
+                              <Copy size={12} aria-hidden="true" /> Duplicate of {sub.duplicateOf}
+                            </span>
+                          )}
+                          {sub.status === 'active' && (
+                            <span className="badge badge-success">
+                              <CheckCircle2 size={12} aria-hidden="true" /> Active
+                            </span>
+                          )}
+                          {sub.status === 'cancelled' && (
+                            <span className="badge badge-neutral">Cancelled</span>
+                          )}
+                        </div>
+                        <div style={{ fontSize: 12, color: 'var(--text-secondary)' }}>
+                          {sub.aiInsight}
+                        </div>
+                      </td>
 
-                    <td style={{ textAlign: 'right' }}>
-                      {sub.status !== 'cancelled' ? (
-                        <div style={{ display: 'inline-flex', gap: 6 }}>
-                          {sub.status !== 'active' && (
+                      <td>
+                        <div>{formatDate(sub.nextRenewalDate)}</div>
+                        {days !== null && days >= 0 && sub.status !== 'cancelled' && (
+                          <div style={{ fontSize: 12, color: days <= 5 ? 'var(--color-warning)' : 'var(--text-muted)' }}>
+                            In {days} days
+                          </div>
+                        )}
+                      </td>
+
+                      <td className="tabular-nums" style={{ fontWeight: 700 }}>
+                        {formatExactCurrency(sub.amount)}
+                        <span style={{ fontSize: 11, color: 'var(--text-muted)', fontWeight: 400 }}>
+                          /mo
+                        </span>
+                      </td>
+
+                      <td style={{ textAlign: 'right' }}>
+                        {sub.status !== 'cancelled' ? (
+                          <div style={{ display: 'inline-flex', gap: 6 }}>
+                            {sub.status !== 'active' && (
+                              <button
+                                type="button"
+                                className="btn btn-secondary btn-sm"
+                                onClick={() => handleStatusChange(sub.id, 'active')}
+                                disabled={isUpdating}
+                              >
+                                Keep
+                              </button>
+                            )}
                             <button
                               type="button"
-                              className="btn btn-secondary btn-sm"
-                              onClick={() => handleStatusChange(sub.id, 'active')}
+                              className="btn btn-danger-soft btn-sm"
+                              onClick={() => handleStatusChange(sub.id, 'cancelled')}
+                              disabled={isUpdating}
+                              aria-label={`Cancel ${sub.name}`}
                             >
-                              Keep
+                              <Trash2 size={13} aria-hidden="true" /> Cancel
                             </button>
-                          )}
+                          </div>
+                        ) : (
                           <button
                             type="button"
-                            className="btn btn-danger-soft btn-sm"
-                            onClick={() => handleStatusChange(sub.id, 'cancelled')}
+                            className="btn btn-secondary btn-sm"
+                            onClick={() => handleStatusChange(sub.id, 'active')}
+                            disabled={isUpdating}
+                            aria-label={`Restore ${sub.name}`}
                           >
-                            <Trash2 size={13} /> Cancel
+                            Restore
                           </button>
-                        </div>
-                      ) : (
-                        <button
-                          type="button"
-                          className="btn btn-secondary btn-sm"
-                          onClick={() => handleStatusChange(sub.id, 'active')}
-                        >
-                          Restore
-                        </button>
-                      )}
+                        )}
+                      </td>
+                    </tr>
+                  );
+                })}
+
+                {filtered.length === 0 && !loadError && (
+                  <tr>
+                    <td colSpan={5} style={{ textAlign: 'center', color: 'var(--text-muted)', padding: 28 }}>
+                      No subscriptions match this filter.
                     </td>
                   </tr>
-                );
-              })}
-
-              {filtered.length === 0 && (
-                <tr>
-                  <td colSpan={5} style={{ textAlign: 'center', color: 'var(--text-muted)', padding: 28 }}>
-                    No subscriptions match this filter.
-                  </td>
-                </tr>
-              )}
-            </tbody>
-          </table>
-        </div>
+                )}
+              </tbody>
+            </table>
+          </div>
+        )}
       </div>
     </>
   );

@@ -1,5 +1,5 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
-import { Plus, Search, Trash2, Upload } from 'lucide-react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { AlertCircle, Plus, RotateCcw, Search, Trash2, Upload } from 'lucide-react';
 import { transactionsApi } from '../services/apiClient';
 import { calculateTransactionSummary } from '../utils/finance';
 import { formatDate, formatExactCurrency } from '../utils/formatters';
@@ -15,26 +15,70 @@ const CATEGORIES = [
   'Freelance',
 ];
 
-export default function TransactionsPage() {
-  const [transactions, setTransactions] = useState([]);
-  const [search, setSearch] = useState('');
-  const [typeFilter, setTypeFilter] = useState('all');
-  const [showModal, setShowModal] = useState(false);
-  const [importNotice, setImportNotice] = useState('');
-  const fileInputRef = useRef(null);
-
-  const [form, setForm] = useState({
+function createEmptyForm() {
+  return {
     date: new Date().toISOString().slice(0, 10),
     merchant: '',
     category: 'Groceries',
     type: 'expense',
     amount: '',
     notes: '',
-  });
+  };
+}
+
+export default function TransactionsPage() {
+  const [transactions, setTransactions] = useState([]);
+  const [loadingList, setLoadingList] = useState(true);
+  const [loadError, setLoadError] = useState('');
+
+  const [search, setSearch] = useState('');
+  const [typeFilter, setTypeFilter] = useState('all');
+  const [showModal, setShowModal] = useState(false);
+
+  const [submitting, setSubmitting] = useState(false);
+  const [formError, setFormError] = useState('');
+  const [deletingIds, setDeletingIds] = useState({});
+  const [importing, setImporting] = useState(false);
+  const [actionError, setActionError] = useState('');
+  const [importNotice, setImportNotice] = useState('');
+
+  const fileInputRef = useRef(null);
+  const mountedRef = useRef(true);
+  const submittingRef = useRef(false);
+  const deletingRef = useRef(new Set());
+  const importingRef = useRef(false);
+
+  const [form, setForm] = useState(createEmptyForm);
 
   useEffect(() => {
-    transactionsApi.list().then(setTransactions);
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+    };
   }, []);
+
+  const loadTransactions = useCallback(async () => {
+    setLoadingList(true);
+    setLoadError('');
+    try {
+      const items = await transactionsApi.list();
+      if (mountedRef.current) {
+        setTransactions(items || []);
+      }
+    } catch (err) {
+      if (mountedRef.current) {
+        setLoadError(err?.message || 'Unable to load transactions. Please try again.');
+      }
+    } finally {
+      if (mountedRef.current) {
+        setLoadingList(false);
+      }
+    }
+  }, []);
+
+  useEffect(() => {
+    loadTransactions();
+  }, [loadTransactions]);
 
   const filtered = useMemo(() => {
     return transactions.filter((tx) => {
@@ -49,53 +93,130 @@ export default function TransactionsPage() {
     });
   }, [transactions, search, typeFilter]);
 
-  const totals = useMemo(
-    () => calculateTransactionSummary(filtered),
-    [filtered]
-  );
+  const totals = useMemo(() => calculateTransactionSummary(filtered), [filtered]);
+
+  const openAddModal = () => {
+    setFormError('');
+    setShowModal(true);
+  };
+
+  const closeAddModal = () => {
+    if (submittingRef.current) return;
+    setFormError('');
+    setShowModal(false);
+  };
 
   const handleAdd = async (e) => {
     e.preventDefault();
-    if (!form.merchant.trim() || !form.amount) return;
-    const created = await transactionsApi.create(form);
-    setTransactions((prev) => [created, ...prev]);
-    setShowModal(false);
-    setForm({
-      date: new Date().toISOString().slice(0, 10),
-      merchant: '',
-      category: 'Groceries',
-      type: 'expense',
-      amount: '',
-      notes: '',
-    });
+    if (submittingRef.current) return;
+
+    const trimmedMerchant = form.merchant.trim();
+    const numericAmount = Number(form.amount);
+    if (!trimmedMerchant) {
+      setFormError('Please enter a merchant or income source.');
+      return;
+    }
+    if (!Number.isFinite(numericAmount) || numericAmount <= 0) {
+      setFormError('Please enter an amount greater than 0.');
+      return;
+    }
+
+    submittingRef.current = true;
+    setSubmitting(true);
+    setFormError('');
+    setActionError('');
+
+    try {
+      const created = await transactionsApi.create({
+        ...form,
+        merchant: trimmedMerchant,
+      });
+      if (!mountedRef.current) return;
+      setTransactions((prev) => [created, ...prev]);
+      setShowModal(false);
+      setForm(createEmptyForm());
+    } catch (err) {
+      if (mountedRef.current) {
+        setFormError(err?.message || 'Unable to save transaction. Please try again.');
+      }
+    } finally {
+      submittingRef.current = false;
+      if (mountedRef.current) {
+        setSubmitting(false);
+      }
+    }
   };
 
   const handleDelete = async (id) => {
-    await transactionsApi.remove(id);
-    setTransactions((prev) => prev.filter((t) => t.id !== id));
+    if (deletingRef.current.has(id)) return;
+
+    deletingRef.current.add(id);
+    setDeletingIds((prev) => ({ ...prev, [id]: true }));
+    setActionError('');
+
+    try {
+      await transactionsApi.remove(id);
+      if (!mountedRef.current) return;
+      setTransactions((prev) => prev.filter((t) => t.id !== id));
+    } catch (err) {
+      if (mountedRef.current) {
+        setActionError(err?.message || 'Unable to delete transaction. Please try again.');
+      }
+    } finally {
+      deletingRef.current.delete(id);
+      if (mountedRef.current) {
+        setDeletingIds((prev) => {
+          const next = { ...prev };
+          delete next[id];
+          return next;
+        });
+      }
+    }
   };
 
   const handleCsvUpload = async (e) => {
     const file = e.target.files?.[0];
-    if (!file) return;
-    const text = await file.text();
-    const lines = text
-      .split(/\r?\n/)
-      .map((l) => l.trim())
-      .filter(Boolean);
+    if (!file || importingRef.current) return;
 
-    if (lines.length < 2) return;
-    const rows = lines.slice(1).map((line) => {
-      const [date, merchant, category, type, amount, notes] = line.split(',');
-      return { date, merchant, category, type, amount, notes };
-    });
+    importingRef.current = true;
+    setImporting(true);
+    setActionError('');
+    setImportNotice('');
 
-    const result = await transactionsApi.importCsv(rows);
-    if (result?.items) {
-      setTransactions((prev) => [...result.items, ...prev]);
-      setImportNotice(`Imported ${result.items.length} transactions from ${file.name}.`);
+    try {
+      const text = await file.text();
+      const lines = text
+        .split(/\r?\n/)
+        .map((l) => l.trim())
+        .filter(Boolean);
+
+      if (lines.length < 2) {
+        setActionError('CSV file must include a header row and at least one transaction row.');
+        return;
+      }
+
+      const rows = lines.slice(1).map((line) => {
+        const [date, merchant, category, type, amount, notes] = line.split(',');
+        return { date, merchant, category, type, amount, notes };
+      });
+
+      const result = await transactionsApi.importCsv(rows);
+      if (!mountedRef.current) return;
+      if (result?.items) {
+        setTransactions((prev) => [...result.items, ...prev]);
+        setImportNotice(`Imported ${result.items.length} transactions from ${file.name}.`);
+      }
+    } catch (err) {
+      if (mountedRef.current) {
+        setActionError(err?.message || 'Unable to import CSV file. Please try again.');
+      }
+    } finally {
+      importingRef.current = false;
+      if (mountedRef.current) {
+        setImporting(false);
+      }
+      e.target.value = '';
     }
-    e.target.value = '';
   };
 
   return (
@@ -123,6 +244,48 @@ export default function TransactionsPage() {
           </div>
         </div>
       </section>
+
+      {loadError && (
+        <div
+          className="alert-banner alert-danger"
+          role="alert"
+          style={{ alignItems: 'center', justifyContent: 'space-between' }}
+        >
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+            <AlertCircle size={18} aria-hidden="true" style={{ flexShrink: 0 }} />
+            <span>Could not load transactions: {loadError}</span>
+          </div>
+          <button
+            type="button"
+            className="btn btn-secondary btn-sm"
+            onClick={loadTransactions}
+            disabled={loadingList}
+          >
+            <RotateCcw size={13} aria-hidden="true" />
+            <span>Retry</span>
+          </button>
+        </div>
+      )}
+
+      {actionError && (
+        <div
+          className="alert-banner alert-danger"
+          role="alert"
+          style={{ alignItems: 'center', justifyContent: 'space-between' }}
+        >
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+            <AlertCircle size={18} aria-hidden="true" style={{ flexShrink: 0 }} />
+            <span>{actionError}</span>
+          </div>
+          <button
+            type="button"
+            className="btn btn-ghost btn-sm"
+            onClick={() => setActionError('')}
+          >
+            Dismiss
+          </button>
+        </div>
+      )}
 
       {importNotice && (
         <div className="alert-banner alert-ai">
@@ -177,103 +340,127 @@ export default function TransactionsPage() {
               type="button"
               className="btn btn-secondary btn-sm"
               onClick={() => fileInputRef.current?.click()}
+              disabled={importing}
             >
-              <Upload size={14} /> Import CSV
+              <Upload size={14} aria-hidden="true" />
+              <span>{importing ? 'Importing...' : 'Import CSV'}</span>
             </button>
             <button
               type="button"
               className="btn btn-primary btn-sm"
-              onClick={() => setShowModal(true)}
+              onClick={openAddModal}
             >
-              <Plus size={14} /> Add Transaction
+              <Plus size={14} aria-hidden="true" /> Add Transaction
             </button>
           </div>
         </div>
 
-        <div className="table-wrap">
-          <table className="data-table">
-            <thead>
-              <tr>
-                <th>Date</th>
-                <th>Merchant</th>
-                <th>Category</th>
-                <th>Type</th>
-                <th style={{ textAlign: 'right' }}>Amount</th>
-                <th style={{ textAlign: 'right' }}>Delete</th>
-              </tr>
-            </thead>
-            <tbody>
-              {filtered.map((tx) => (
-                <tr key={tx.id}>
-                  <td style={{ whiteSpace: 'nowrap' }}>{formatDate(tx.date)}</td>
-                  <td>
-                    <div style={{ fontWeight: 600 }}>{tx.merchant}</div>
-                    {tx.notes && (
-                      <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>{tx.notes}</div>
-                    )}
-                  </td>
-                  <td>
-                    <span className="badge badge-neutral">{tx.category}</span>
-                  </td>
-                  <td>
-                    <span
-                      className={`badge ${
-                        tx.type === 'income' ? 'badge-success' : 'badge-info'
-                      }`}
-                    >
-                      {tx.type}
-                    </span>
-                  </td>
-                  <td
-                    className="tabular-nums"
-                    style={{
-                      textAlign: 'right',
-                      fontWeight: 700,
-                      color: tx.type === 'income' ? 'var(--color-success)' : 'var(--text-primary)',
-                    }}
-                  >
-                    {tx.type === 'income' ? '+' : '-'}
-                    {formatExactCurrency(tx.amount)}
-                  </td>
-                  <td style={{ textAlign: 'right' }}>
-                    <button
-                      type="button"
-                      className="btn btn-ghost btn-sm"
-                      aria-label={`Delete ${tx.merchant}`}
-                      onClick={() => handleDelete(tx.id)}
-                    >
-                      <Trash2 size={14} />
-                    </button>
-                  </td>
-                </tr>
-              ))}
-              {filtered.length === 0 && (
+        {loadingList ? (
+          <div
+            role="status"
+            aria-live="polite"
+            style={{ textAlign: 'center', padding: 32, color: 'var(--text-muted)' }}
+          >
+            Loading transactions...
+          </div>
+        ) : (
+          <div className="table-wrap">
+            <table className="data-table">
+              <thead>
                 <tr>
-                  <td colSpan={6} style={{ textAlign: 'center', padding: 28, color: 'var(--text-muted)' }}>
-                    No matching transactions found.
-                  </td>
+                  <th>Date</th>
+                  <th>Merchant</th>
+                  <th>Category</th>
+                  <th>Type</th>
+                  <th style={{ textAlign: 'right' }}>Amount</th>
+                  <th style={{ textAlign: 'right' }}>Delete</th>
                 </tr>
-              )}
-            </tbody>
-          </table>
-        </div>
+              </thead>
+              <tbody>
+                {filtered.map((tx) => {
+                  const isDeleting = Boolean(deletingIds[tx.id]);
+                  return (
+                    <tr key={tx.id}>
+                      <td style={{ whiteSpace: 'nowrap' }}>{formatDate(tx.date)}</td>
+                      <td>
+                        <div style={{ fontWeight: 600 }}>{tx.merchant}</div>
+                        {tx.notes && (
+                          <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>{tx.notes}</div>
+                        )}
+                      </td>
+                      <td>
+                        <span className="badge badge-neutral">{tx.category}</span>
+                      </td>
+                      <td>
+                        <span
+                          className={`badge ${
+                            tx.type === 'income' ? 'badge-success' : 'badge-info'
+                          }`}
+                        >
+                          {tx.type}
+                        </span>
+                      </td>
+                      <td
+                        className="tabular-nums"
+                        style={{
+                          textAlign: 'right',
+                          fontWeight: 700,
+                          color: tx.type === 'income' ? 'var(--color-success)' : 'var(--text-primary)',
+                        }}
+                      >
+                        {tx.type === 'income' ? '+' : '-'}
+                        {formatExactCurrency(tx.amount)}
+                      </td>
+                      <td style={{ textAlign: 'right' }}>
+                        <button
+                          type="button"
+                          className="btn btn-ghost btn-sm"
+                          aria-label={`Delete ${tx.merchant}`}
+                          onClick={() => handleDelete(tx.id)}
+                          disabled={isDeleting}
+                        >
+                          <Trash2 size={14} aria-hidden="true" />
+                        </button>
+                      </td>
+                    </tr>
+                  );
+                })}
+                {filtered.length === 0 && !loadError && (
+                  <tr>
+                    <td colSpan={6} style={{ textAlign: 'center', padding: 28, color: 'var(--text-muted)' }}>
+                      No matching transactions found.
+                    </td>
+                  </tr>
+                )}
+              </tbody>
+            </table>
+          </div>
+        )}
       </div>
 
       {showModal && (
-        <div className="modal-backdrop" role="dialog" aria-modal="true">
+        <div className="modal-backdrop" role="dialog" aria-modal="true" aria-label="Add Transaction">
           <div className="modal-card">
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
               <h2 className="card-title">Add Transaction</h2>
               <button
                 type="button"
                 className="btn btn-ghost btn-sm"
-                onClick={() => setShowModal(false)}
+                onClick={closeAddModal}
+                disabled={submitting}
               >
                 Close
               </button>
             </div>
 
-            <form onSubmit={handleAdd} style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+            {formError && (
+              <div className="alert-banner alert-danger" role="alert" style={{ padding: 10 }}>
+                <AlertCircle size={16} aria-hidden="true" style={{ flexShrink: 0, marginTop: 2 }} />
+                <span style={{ fontSize: 13 }}>{formError}</span>
+              </div>
+            )}
+
+            <form onSubmit={handleAdd} noValidate style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
               <div className="grid-2" style={{ gap: 12 }}>
                 <div className="form-group">
                   <label className="form-label" htmlFor="tx-type">
@@ -284,6 +471,7 @@ export default function TransactionsPage() {
                     className="select"
                     value={form.type}
                     onChange={(e) => setForm({ ...form, type: e.target.value })}
+                    disabled={submitting}
                   >
                     <option value="expense">Expense</option>
                     <option value="income">Income</option>
@@ -300,6 +488,7 @@ export default function TransactionsPage() {
                     className="input"
                     value={form.date}
                     onChange={(e) => setForm({ ...form, date: e.target.value })}
+                    disabled={submitting}
                     required
                   />
                 </div>
@@ -315,6 +504,7 @@ export default function TransactionsPage() {
                   placeholder="e.g. Trader Joe's or Freelance Client"
                   value={form.merchant}
                   onChange={(e) => setForm({ ...form, merchant: e.target.value })}
+                  disabled={submitting}
                   required
                 />
               </div>
@@ -329,6 +519,7 @@ export default function TransactionsPage() {
                     className="select"
                     value={form.category}
                     onChange={(e) => setForm({ ...form, category: e.target.value })}
+                    disabled={submitting}
                   >
                     {CATEGORIES.map((cat) => (
                       <option key={cat} value={cat}>
@@ -351,6 +542,7 @@ export default function TransactionsPage() {
                     placeholder="0.00"
                     value={form.amount}
                     onChange={(e) => setForm({ ...form, amount: e.target.value })}
+                    disabled={submitting}
                     required
                   />
                 </div>
@@ -366,6 +558,7 @@ export default function TransactionsPage() {
                   placeholder="Short description"
                   value={form.notes}
                   onChange={(e) => setForm({ ...form, notes: e.target.value })}
+                  disabled={submitting}
                 />
               </div>
 
@@ -373,12 +566,13 @@ export default function TransactionsPage() {
                 <button
                   type="button"
                   className="btn btn-secondary"
-                  onClick={() => setShowModal(false)}
+                  onClick={closeAddModal}
+                  disabled={submitting}
                 >
                   Cancel
                 </button>
-                <button type="submit" className="btn btn-primary">
-                  Save Entry
+                <button type="submit" className="btn btn-primary" disabled={submitting}>
+                  {submitting ? 'Saving...' : 'Save Entry'}
                 </button>
               </div>
             </form>
