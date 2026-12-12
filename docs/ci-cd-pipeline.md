@@ -2,7 +2,7 @@
 
 This document preserves the **step-by-step pipeline** already recorded for FinWise AI and explains how to run it with the **four-module monorepo** (React, backend API, Python AI, MongoDB). It does not change [development-plan.md](./development-plan.md) phases.
 
-**Stack conflicts (Spring Boot vs Node.js):** see [technology-alignment.md](./technology-alignment.md).
+**Stack:** see [technology-alignment.md](./technology-alignment.md) (Spring Boot + Spring Data MongoDB).
 
 ---
 
@@ -41,13 +41,14 @@ The following is the pipeline description committed earlier in `docs/project-arc
 
 ### 1.1 Build and test mapping
 
-Member 2 is assigned **Node.js + Express** in `task-allocation.md`. Until the team switches to Spring Boot, Jenkins/GitHub Actions should use this mapping:
+Member 2 implements **Spring Boot** (Maven). Jenkins/GitHub Actions mapping:
 
-| Original pipeline step | FinWise implementation (current) |
-|------------------------|----------------------------------|
-| Maven → Spring Boot JAR | `npm ci`, `npm test`, optional `npm run build` in `backend/` |
-| JUnit (Java) | Jest or Vitest in `backend/` and `frontend/` |
+| Pipeline step | FinWise implementation |
+|---------------|-------------------------|
+| Maven → Spring Boot JAR | `./mvnw test`, `./mvnw package` in `backend/` |
+| JUnit (Java) | Spring Boot tests in `backend/` |
 | Pytest (Python) | `pytest` in `ai-engine/` |
+| Frontend | `npm ci`, `npm test`, `npm run build` in `frontend/` |
 
 ---
 
@@ -58,7 +59,7 @@ flowchart TB
   GH[GitHub Push / PR]
   Jenkins[Jenkins Pipeline]
   BuildFE[npm build frontend]
-  BuildBE[npm build backend]
+  BuildBE[mvnw package backend]
   BuildAI[pytest + Docker AI]
   Test[Unit + integration tests]
   Docker[Docker build & push]
@@ -88,7 +89,7 @@ The repository includes `.github/workflows/ci.yml` to run on every push and pull
 | Job | Path trigger | Commands (when present) |
 |-----|--------------|-------------------------|
 | `frontend` | `frontend/**` | `npm ci`, `npm test`, `npm run build` |
-| `backend` | `backend/**` | `npm ci`, `npm test` |
+| `backend` | `backend/**` | `./mvnw test` (when `pom.xml` exists) |
 | `ai-engine` | `ai-engine/**` | `pip install`, `pytest` |
 | `database` | `database/**` | Validate SQL/migration naming (light check) |
 
@@ -108,7 +109,7 @@ stage('Frontend') {
 }
 stage('Backend') {
   dir('backend') {
-    sh 'npm ci && npm test'
+    sh './mvnw test && ./mvnw package -DskipTests'
   }
 }
 stage('AI Engine') {

@@ -21,7 +21,7 @@ All database design, indexes, seeds, and integration notes for Member 4 live on 
 From [docs/integration-guide.md](../../docs/integration-guide.md):
 
 1. **`feature/database`** — model, indexes, seeds documented  
-2. **`feature/backend`** — Mongoose + APIs using [DATA-MODEL.md](./DATA-MODEL.md)  
+2. **`feature/backend`** — Spring Data MongoDB + APIs using [DATA-MODEL.md](./DATA-MODEL.md)  
 3. **`feature/ai-engine`**  
 4. **`feature/frontend`**
 

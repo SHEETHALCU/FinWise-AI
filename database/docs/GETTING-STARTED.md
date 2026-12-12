@@ -26,7 +26,7 @@ Read this file first, then [DATA-MODEL.md](./DATA-MODEL.md).
 
    See [../seeds/README.md](../seeds/README.md). Confirm in Compass: database `finwise`, collections populated.
 
-4. **Share the model with Member 2** — point them to `database/docs/DATA-MODEL.md` or open a GitHub Issue: “Database model ready for Mongoose implementation.”
+4. **Share the model with Member 2** — point them to `database/docs/DATA-MODEL.md` and `database/docs/SPRING-DATA-MONGODB.md`.
 
 **Phase 2 complete when:** model doc exists, indexes listed/applied, seeds exist, team agrees on field names.
 
@@ -36,7 +36,7 @@ Read this file first, then [DATA-MODEL.md](./DATA-MODEL.md).
 
 | You (database / integration) | Member 2 (backend) |
 |------------------------------|--------------------|
-| Collection design, ER diagram, indexes, seeds, Docker `mongo` | Mongoose models in `backend/`, REST APIs, `mongoose.connect()` |
+| Collection design, ER diagram, indexes, seeds, Docker `mongo` | `@Document` entities + `MongoRepository` in `backend/`, Spring Boot |
 | `database/` folder | Implements your spec in code |
 | [INTEGRATION-SMOKE-TEST.md](./INTEGRATION-SMOKE-TEST.md) | `GET /api/v1/health` with DB status |
 | `docker/docker-compose.yml` (mongo + later full stack) | Backend service in compose |
@@ -50,7 +50,7 @@ Read this file first, then [DATA-MODEL.md](./DATA-MODEL.md).
 | 1 | MongoDB documents & collections | FinWise stores JSON-like documents |
 | 2 | `mongosh` basic CRUD | Verify data locally |
 | 3 | Indexes (`userId`, unique `email`) | Fast, secure queries |
-| 4 | Mongoose basics (schemas, models) | Review backend pull requests |
+| 4 | Spring Data MongoDB (`@Document`, repositories) | Review backend PRs |
 | 5 | Docker Compose (`mongo` service) | Same DB for whole team |
 | 6 | Team Git workflow | [Contribution.md](../../Contribution.md) |
 
@@ -70,4 +70,4 @@ Copy to `.env` locally only; never commit `.env`.
 
 ---
 
-**Confirm with team:** MongoDB only; Member 2 uses Mongoose; amount/date types per [DATA-MODEL.md](./DATA-MODEL.md).
+**Stack:** MongoDB + Spring Data MongoDB (backend). Amount/date types per [DATA-MODEL.md](./DATA-MODEL.md).

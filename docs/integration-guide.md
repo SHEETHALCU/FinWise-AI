@@ -125,7 +125,7 @@ Every PR toward `main` should include:
 
 ## 6. Technology alignment
 
-Spring Boot (original pipeline text) and Node.js (Member 2 assignment) must not both be implemented. See **[technology-alignment.md](./technology-alignment.md)** for the current default (Express backend, npm in CI).
+Backend implementation is **Spring Boot + Spring Data MongoDB** (see [technology-alignment.md](./technology-alignment.md) and [database/docs/SPRING-DATA-MONGODB.md](../database/docs/SPRING-DATA-MONGODB.md)).
 
 ---
 

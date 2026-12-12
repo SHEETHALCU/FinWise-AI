@@ -1,7 +1,7 @@
 # FinWise AI – MongoDB data model (draft v1)
 
 **Owner:** Member 4 (Database & Integration)  
-**Consumers:** Member 2 (Mongoose + APIs), Member 3 (reads transactions via API only)
+**Consumers:** Member 2 (Spring Data MongoDB + REST APIs), Member 3 (reads transactions via API only)
 
 Store **one `userId` on every user-owned document** (type: ObjectId, same as `users._id`). Backend must filter all queries by authenticated `userId`.
 

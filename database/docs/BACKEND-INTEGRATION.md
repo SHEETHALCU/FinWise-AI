@@ -1,8 +1,10 @@
 # Backend integration – MongoDB and AI engine
 
-Member 2 maps between **stored documents** (this repo) and **AI payloads** (`ai-engine/app/schemas.py` on `main`).
+Member 2 (Spring Boot + **Spring Data MongoDB**) maps between **stored documents** (this repo) and **AI payloads** (`ai-engine/app/schemas.py`).
 
 The AI service does **not** read MongoDB directly.
+
+Implementation details: [SPRING-DATA-MONGODB.md](./SPRING-DATA-MONGODB.md).
 
 ---
 
@@ -43,4 +45,4 @@ When persisting `POST /v1/subscriptions/analyze` (or `/api/v1/subscriptions/dete
 
 ---
 
-**Action:** Member 4 + Member 2 review this table before locking Mongoose schemas; Member 3 confirms AI field names in `ai-engine/app/schemas.py`.
+**Action:** Member 4 + Member 2 review this table before locking `@Document` classes; Member 3 confirms AI field names in `ai-engine/app/schemas.py`.

@@ -13,7 +13,8 @@
 | 2 | [docs/DATA-MODEL.md](./docs/DATA-MODEL.md) — **ER diagram + collections** (share with backend) |
 | 3 | [docs/TEAM-WORKFLOW.md](./docs/TEAM-WORKFLOW.md) |
 | 4 | [docs/INTEGRATION-SMOKE-TEST.md](./docs/INTEGRATION-SMOKE-TEST.md) |
-| 5 | [docs/BACKEND-INTEGRATION.md](./docs/BACKEND-INTEGRATION.md) — MongoDB ↔ AI engine field mapping |
+| 5 | [docs/BACKEND-INTEGRATION.md](./docs/BACKEND-INTEGRATION.md) — MongoDB ↔ AI engine |
+| 6 | [docs/SPRING-DATA-MONGODB.md](./docs/SPRING-DATA-MONGODB.md) — `@Document` guide for Member 2 |
 
 ## Project docs (repo root)
 
@@ -48,4 +49,4 @@ database/
 - [ ] `docker/docker-compose.yml` with `mongo` (Phase 6)
 - [ ] Smoke test with live backend (Phase 7)
 
-Member 2 implements **Mongoose** in `backend/` from `docs/DATA-MODEL.md`.
+Member 2 implements **Spring Data MongoDB** in `backend/` from `docs/DATA-MODEL.md` + `docs/SPRING-DATA-MONGODB.md`.

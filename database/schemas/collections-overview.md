@@ -16,4 +16,4 @@ Full specification: [../docs/DATA-MODEL.md](../docs/DATA-MODEL.md)
 Each file below mirrors one collection for PR reviews.
 
 - Field tables live in `docs/DATA-MODEL.md` (single source of truth).
-- Backend Mongoose schemas should match names and types there.
+- Backend `@Document` classes should match names and types there (see `docs/SPRING-DATA-MONGODB.md`).

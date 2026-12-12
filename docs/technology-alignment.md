@@ -1,74 +1,59 @@
 # FinWise AI – Technology Alignment
 
-This note resolves **conflicting stack descriptions** in the repo so contributors can work independently without contradicting existing team documents.
-
-**Do not edit** [development-plan.md](./development-plan.md) phasing or member roles in [task-allocation.md](./task-allocation.md) as part of architecture work. Those files define **who** builds **what**. This file defines **how to implement and build** without conflict.
+This note records the **agreed implementation stack** for FinWise AI (aligned with `feature/backend` / backend README and CI pipeline docs).
 
 ---
 
-## 1. Sources in this repository
+## 1. Canonical stack (team implementation)
 
-| Source | Backend | Frontend | AI | Database | CI / build |
-|--------|---------|----------|-----|----------|------------|
-| [task-allocation.md](./task-allocation.md) | **Node.js, Express** | React | Python, FastAPI | MongoDB | (not specified) |
-| Original [project-architecture.md](./project-architecture.md) pipeline text (see [ci-cd-pipeline.md](./ci-cd-pipeline.md) §1) | **Spring Boot (Java)** | React | Python ML | (not specified) | Jenkins, **Maven**, JUnit, Pytest, Docker, K8s, Prometheus, Grafana |
+| Layer | Technology | Owner |
+|-------|------------|--------|
+| Frontend | React (Vite), JavaScript | Member 1 |
+| **Backend API** | **Java 21, Spring Boot 4.2, Maven, Spring Data MongoDB, Spring Security (JWT)** | Member 2 |
+| AI engine | Python, FastAPI | Member 3 |
+| Database | **MongoDB** (documents + indexes; spec in `database/`) | Member 4 |
+| CI / deployment topology | Jenkins or GitHub Actions → Maven/`mvn test` → Docker → Kubernetes → Prometheus/Grafana | Member 4 + team |
 
-Phase 1 of the development plan asks the team to finalize the stack; these two descriptions are **not yet fully aligned**.
-
----
-
-## 2. Agreed approach for implementation (this repo)
-
-Use the following unless the whole team updates `task-allocation.md` in a dedicated PR:
-
-| Layer | Use for coding & folder layout | Rationale |
-|-------|----------------------------------|-----------|
-| Frontend | React (Member 1) | Same in all docs |
-| **Backend API** | **Node.js + Express** (Member 2) | Official per `task-allocation.md` |
-| AI engine | Python + FastAPI (Member 3) | Same in all docs |
-| Database | MongoDB (Member 4) | Document database; models in backend + docs in `database/` |
-
-**REST contracts** in [integration-guide.md](./integration-guide.md) are backend-agnostic. Frontend and AI do not depend on Spring vs Node.
+**REST contracts** in [integration-guide.md](./integration-guide.md) are framework-agnostic. Frontend and AI call the backend only.
 
 ---
 
-## 3. Agreed approach for CI/CD (Jenkins + GitHub Actions)
+## 2. Database ↔ backend
 
-Keep the **deployment topology** from the original pipeline (Jenkins → tests → Docker → registry → Kubernetes → Prometheus/Grafana).
+| Topic | Location |
+|-------|----------|
+| Collection & field spec | [database/docs/DATA-MODEL.md](../database/docs/DATA-MODEL.md) |
+| Spring `@Document` mapping | [database/docs/SPRING-DATA-MONGODB.md](../database/docs/SPRING-DATA-MONGODB.md) |
+| AI ↔ MongoDB mapping | [database/docs/BACKEND-INTEGRATION.md](../database/docs/BACKEND-INTEGRATION.md) |
 
-Replace **Java-only build steps** with module-aware steps:
-
-| Module | Build / test (when implemented) | Replaces (original pipeline) |
-|--------|----------------------------------|------------------------------|
-| Frontend | `npm ci` / `npm test` / `npm run build` | (React unchanged) |
-| Backend | `npm ci` / `npm test` | **Maven + Spring Boot JAR** |
-| AI engine | `pip install -r requirements.txt` / `pytest` | Pytest (unchanged) |
-
-If the team later standardizes on **Spring Boot** for Member 2, revert the backend row to Maven/JUnit, change `backend/` to a Java layout, and update `task-allocation.md` in a team-approved PR—do not maintain two backends.
+Connection: `MONGODB_URI` in [.env.example](../.env.example).
 
 ---
 
-## 4. What each member should install locally
+## 3. CI / build
 
-| Member | Primary tooling |
-|--------|-----------------|
+| Module | Build / test |
+|--------|----------------|
+| Frontend | `npm ci`, `npm test`, `npm run build` |
+| Backend | `./mvnw test`, `./mvnw package` |
+| AI engine | `pip install -r requirements.txt`, `pytest` |
+
+---
+
+## 4. Historical note
+
+Early drafts of [task-allocation.md](./task-allocation.md) and some architecture text referenced **Node.js/Express** and **Mongoose**. The team backend direction is **Spring Boot + Spring Data MongoDB** (see [backend/README.md](../backend/README.md)). Do not implement both backends.
+
+---
+
+## 5. Local tooling by member
+
+| Member | Install |
+|--------|---------|
 | 1 | Node.js LTS, npm |
-| 2 | Node.js LTS, npm, Express |
-| 3 | Python 3.11+, pip, FastAPI, pytest |
-| 4 | MongoDB 7+ (local or Docker), Docker Desktop (for integration), Git |
-
-Jenkins, Kubernetes, Prometheus, and Grafana are **deployment-phase** tools (development plan Phase 8); local work can use Docker Compose first.
-
----
-
-## 5. Open team decision (track in a GitHub Issue)
-
-Create an issue titled **"Confirm backend stack: Express vs Spring Boot"** and close it with one outcome:
-
-- **A (default here):** Express only; CI uses npm; original Maven steps are historical reference.
-- **B:** Spring Boot only; revise Member 2 section in `task-allocation.md` and backend folder layout.
-
-Until that issue is closed, follow **§2** and **§3** in this document.
+| 2 | Java 21 JDK, Maven wrapper in `backend/` when bootstrapped |
+| 3 | Python 3.11+, pip |
+| 4 | MongoDB, Compass, Docker (integration) |
 
 ---
 
