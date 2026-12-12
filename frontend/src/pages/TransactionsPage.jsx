@@ -100,7 +100,7 @@ export default function TransactionsPage() {
 
   return (
     <>
-      <section className="kpi-grid" style={{ gridTemplateColumns: 'repeat(3, minmax(0, 1fr))' }}>
+      <section className="kpi-grid-3">
         <div className="card">
           <div style={{ fontSize: 13, color: 'var(--text-muted)' }}>Filtered Income</div>
           <div
@@ -131,12 +131,9 @@ export default function TransactionsPage() {
       )}
 
       <div className="card">
-        <div
-          className="card-header"
-          style={{ flexWrap: 'wrap', gap: 12, alignItems: 'center' }}
-        >
-          <div style={{ display: 'flex', gap: 10, flex: 1, minWidth: 240, flexWrap: 'wrap' }}>
-            <div style={{ position: 'relative', flex: 1, minWidth: 200, maxWidth: 320 }}>
+        <div className="filter-toolbar">
+          <div className="filter-controls">
+            <div className="filter-search">
               <Search
                 size={15}
                 style={{
@@ -157,8 +154,7 @@ export default function TransactionsPage() {
             </div>
 
             <select
-              className="select"
-              style={{ width: 150 }}
+              className="select filter-type-select"
               value={typeFilter}
               onChange={(e) => setTypeFilter(e.target.value)}
               aria-label="Filter by transaction type"
@@ -169,7 +165,7 @@ export default function TransactionsPage() {
             </select>
           </div>
 
-          <div style={{ display: 'flex', gap: 8 }}>
+          <div className="filter-actions">
             <input
               ref={fileInputRef}
               type="file"

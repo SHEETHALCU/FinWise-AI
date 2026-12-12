@@ -52,7 +52,7 @@ export function CashflowBarChart({ data = [] }) {
         style={{
           display: 'grid',
           gridTemplateColumns: `repeat(${Math.max(data.length, 1)}, minmax(0, 1fr))`,
-          gap: 12,
+          gap: 'clamp(4px, 1.5vw, 12px)',
           alignItems: 'end',
           height: chartHeight + 36,
           paddingTop: 12,
@@ -107,7 +107,7 @@ export function CashflowBarChart({ data = [] }) {
                 <div
                   title={`Income: ${formatCurrency(item.income)}`}
                   style={{
-                    width: 16,
+                    width: 'clamp(10px, 2.4vw, 16px)',
                     height: Math.max(incHeight, 6),
                     background: '#059669',
                     borderRadius: '5px 5px 0 0',
@@ -118,7 +118,7 @@ export function CashflowBarChart({ data = [] }) {
                 <div
                   title={`Expenses: ${formatCurrency(item.expenses)}`}
                   style={{
-                    width: 16,
+                    width: 'clamp(10px, 2.4vw, 16px)',
                     height: Math.max(expHeight, 6),
                     background: '#6366f1',
                     borderRadius: '5px 5px 0 0',
@@ -155,7 +155,15 @@ export function SpendingDonutChart({ items = [] }) {
   let cumulativePercent = 0;
 
   return (
-    <div style={{ display: 'flex', alignItems: 'center', gap: 22, flexWrap: 'wrap' }}>
+    <div
+      style={{
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'center',
+        gap: 22,
+        flexWrap: 'wrap',
+      }}
+    >
       <div style={{ position: 'relative', width: 150, height: 150, flexShrink: 0 }}>
         <svg viewBox="0 0 150 150" width="150" height="150">
           <circle

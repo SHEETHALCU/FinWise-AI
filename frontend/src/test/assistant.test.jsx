@@ -254,4 +254,42 @@ describe('AI Assistant improvements (Stage 2)', () => {
     const cashflowReply = await assistantApi.sendMessage('Summarize my December cashflow');
     expect(cashflowReply.assistantMessage.content).toContain('$2,122.92');
   });
+
+  it('preserves a sent/failed user message even if initial history finishes loading afterwards', async () => {
+    const user = userEvent.setup();
+    let resolveHistory;
+    vi.spyOn(assistantApi, 'getMessages').mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          resolveHistory = () =>
+            resolve([
+              {
+                id: 'msg_01',
+                role: 'assistant',
+                content: 'Initial **welcome** message.',
+                timestamp: '2026-12-10T09:00:00Z',
+              },
+            ]);
+        })
+    );
+    vi.spyOn(assistantApi, 'sendMessage').mockRejectedValueOnce(new Error('Network timeout'));
+
+    renderAssistantRoute();
+
+    await user.type(screen.getByLabelText(/Ask FinWise AI/i), 'Check my budget');
+    await user.click(screen.getByRole('button', { name: /Send/i }));
+
+    await waitFor(() => {
+      expect(screen.getByRole('alert')).toHaveTextContent(/Network timeout/i);
+    });
+    expect(screen.getAllByText('Check my budget')).toHaveLength(1);
+
+    // Simulate slow initial history resolving after the send failure
+    resolveHistory();
+
+    await waitFor(() => {
+      expect(screen.getByText('welcome', { selector: 'strong' })).toBeInTheDocument();
+    });
+    expect(screen.getAllByText('Check my budget')).toHaveLength(1);
+  });
 });
