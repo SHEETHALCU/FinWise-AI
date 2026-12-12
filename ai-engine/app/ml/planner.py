@@ -10,7 +10,7 @@ from app.schemas import (
 
 _DISCRETIONARY_CATEGORIES = {"entertainment", "shopping", "food", "travel", "other"}
 
-
+#computes personalized category caps, goal-aware savings targets, and prioritized savings actions using outputs from modules 1 and 3.
 def recommend_budget_and_savings(
     request: BudgetRecommendRequest,
 ) -> BudgetRecommendResponse:
@@ -118,7 +118,7 @@ def recommend_budget_and_savings(
         debt_strategy_tip=debt_tip,
     )
 
-
+#Avalanche vs. Snowball debt payoff guidance.
 def _build_debt_tip(debts: list[DebtItem]) -> str:
     active_debts = [d for d in debts if d.balance > 0]
     if not active_debts:
