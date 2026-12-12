@@ -1,0 +1,8 @@
+spring:
+  application:
+    name: finwise-backend
+  mongodb:
+    uri: ${MONGODB_URI:mongodb://localhost:27017/finwise}
+
+server:
+  port: ${BACKEND_PORT:4000}
