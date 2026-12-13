@@ -78,22 +78,21 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
         with:
-          distribution: 'temurin'
           java-version: '21'
-          cache: maven
+          distribution: 'temurin'
+          cache: 'maven'
+          cache-dependency-path: backend/pom.xml
       - name: Maven test
         run: |
           if [ ! -f pom.xml ]; then
             echo "No pom.xml yet; skipping backend Maven tests."
             exit 0
           fi
-          if [ -x ./mvnw ]; then
-            ./mvnw -B test
-          elif [ -f ./mvnw.cmd ]; then
-            chmod +x ./mvnw || true
-            ./mvnw -B test
+          chmod +x mvnw || true
+          if [ -f ./mvnw ]; then
+            ./mvnw -B verify
           else
-            mvn -B test
+            mvn -B verify
           fi
 
   ai-engine:
