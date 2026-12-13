@@ -26,13 +26,18 @@
 
 ---
 
+## Status
+
+**Module complete (v2.1)** — see [MODULE-COMPLETE.md](./MODULE-COMPLETE.md). Backend may implement from this contract.
+
 ## Folder layout
 
 ```text
 database/
 ├── README.md
-├── docs/
-├── schemas/
+├── MODULE-COMPLETE.md
+├── docs/          # DATA-MODEL, INTEGRATION-CONTRACTS, Spring guide
+├── schemas/       # one file per collection
 ├── indexes/
 └── seeds/
 ```

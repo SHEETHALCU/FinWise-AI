@@ -1,19 +1,24 @@
 # Collection quick reference
 
-Full specification (v2.1): [../docs/DATA-MODEL.md](../docs/DATA-MODEL.md)
+**Contract version:** DATA-MODEL **v2.1**  
+Full specification: [../docs/DATA-MODEL.md](../docs/DATA-MODEL.md) · Integration: [../docs/INTEGRATION-CONTRACTS.md](../docs/INTEGRATION-CONTRACTS.md)
 
-| Collection | Purpose |
-|------------|---------|
-| `users` | Login and profile |
-| `transactions` | Income and expenses |
-| `subscriptions` | Recurring services (manual + AI) |
-| `budgets` | Monthly category limits |
-| `debts` | Loans / balances |
-| `financial_goals` | Savings targets |
-| `assistant_sessions` | Chat threads |
-| `assistant_messages` | Messages per session |
+| Collection | `userId` | Money (Decimal128) | Schema file |
+|------------|----------|--------------------|-------------|
+| `users` | — (root) | `monthlyIncomeTarget` | [users.md](./users.md) |
+| `transactions` | required | `amount` | [transactions.md](./transactions.md) |
+| `subscriptions` | required | `amount` | [subscriptions.md](./subscriptions.md) |
+| `budgets` | required | `limitAmount`, `spent` | [budgets.md](./budgets.md) |
+| `debts` | required | `principal`, `balance`, `interestRate`, `minimumPayment` | [debts.md](./debts.md) |
+| `financial_goals` | required | `targetAmount`, `currentAmount`, `monthlyContribution` | [financial_goals.md](./financial_goals.md) |
+| `assistant_sessions` | required | — | [assistant_sessions.md](./assistant_sessions.md) |
+| `assistant_messages` | required | — | [assistant_messages.md](./assistant_messages.md) |
 
-Each file below mirrors one collection for PR reviews.
+Backend `@Document` classes must match [SPRING-DATA-MONGODB.md](../docs/SPRING-DATA-MONGODB.md).
 
-- Field tables live in `docs/DATA-MODEL.md` (single source of truth).
-- Backend `@Document` classes should match names and types there (see `docs/SPRING-DATA-MONGODB.md`).
+**Apply locally:**
+
+```powershell
+mongosh "mongodb://localhost:27017/finwise" database/indexes/create-indexes.mongodb.js
+mongosh "mongodb://localhost:27017/finwise" database/seeds/seed-finwise.mongodb.js
+```
