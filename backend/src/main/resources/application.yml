@@ -5,7 +5,7 @@ spring:
     uri: ${MONGODB_URI:mongodb://localhost:27017/finwise}
   data:
     mongodb:
-      auto-index-creation: true
+      auto-index-creation: false
       representation:
         big-decimal: decimal128
 

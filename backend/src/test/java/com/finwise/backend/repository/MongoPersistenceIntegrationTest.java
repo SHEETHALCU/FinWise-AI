@@ -30,9 +30,8 @@ import org.bson.Document;
 import org.bson.types.Decimal128;
 import org.bson.types.ObjectId;
 import org.junit.jupiter.api.AfterEach;
-import org.junit.jupiter.api.Assumptions;
-import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.condition.EnabledIf;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.dao.DuplicateKeyException;
@@ -40,7 +39,8 @@ import org.springframework.data.mongodb.core.MongoTemplate;
 import org.springframework.data.mongodb.core.query.Criteria;
 import org.springframework.data.mongodb.core.query.Query;
 
-@SpringBootTest
+@SpringBootTest(properties = "spring.data.mongodb.auto-index-creation=true")
+@EnabledIf("isLocalMongoReachable")
 class MongoPersistenceIntegrationTest {
 
     @Autowired
@@ -71,14 +71,6 @@ class MongoPersistenceIntegrationTest {
     private AssistantMessageRepository assistantMessageRepository;
 
     private final List<ObjectId> createdUserIds = new ArrayList<>();
-
-    @BeforeAll
-    static void requireLocalMongo() {
-        Assumptions.assumeTrue(
-                isMongoReachable("127.0.0.1", 27017),
-                "Skipping MongoDB integration tests because localhost:27017 is not reachable"
-        );
-    }
 
     @AfterEach
     void cleanupTestRecords() {
@@ -261,9 +253,9 @@ class MongoPersistenceIntegrationTest {
         return saved;
     }
 
-    private static boolean isMongoReachable(String host, int port) {
+    static boolean isLocalMongoReachable() {
         try (Socket socket = new Socket()) {
-            socket.connect(new InetSocketAddress(host, port), 1000);
+            socket.connect(new InetSocketAddress("127.0.0.1", 27017), 1000);
             return true;
         } catch (IOException ex) {
             return false;
