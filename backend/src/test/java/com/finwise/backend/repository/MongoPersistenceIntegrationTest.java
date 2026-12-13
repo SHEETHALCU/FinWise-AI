@@ -99,7 +99,7 @@ class MongoPersistenceIntegrationTest {
         tx.setType(TransactionType.EXPENSE);
         tx.setCategory("Groceries");
         tx.setMerchant("Whole Foods");
-        tx.setDescription("Weekly groceries");
+        tx.setNotes("Weekly groceries");
         tx.setDate(LocalDate.of(2026, 12, 13));
 
         TransactionDocument saved = transactionRepository.save(tx);
@@ -116,6 +116,11 @@ class MongoPersistenceIntegrationTest {
         assertInstanceOf(Decimal128.class, rawAmount);
         assertEquals(new BigDecimal("142.80"), ((Decimal128) rawAmount).bigDecimalValue());
         assertInstanceOf(ObjectId.class, rawBson.get("userId"));
+        // _class must be absent — disabled via DefaultMongoTypeMapper(null) per SPRING-DATA-MONGODB.md
+        assertTrue(!rawBson.containsKey("_class"), "_class field must not be persisted");
+        // notes field must be persisted under the canonical key, not "description"
+        assertEquals("Weekly groceries", rawBson.get("notes"));
+        assertTrue(!rawBson.containsKey("description"), "description field must not appear in MongoDB");
 
         TransactionDocument reloaded = transactionRepository
                 .findByIdAndUserId(saved.getId(), user.getId())
@@ -123,6 +128,7 @@ class MongoPersistenceIntegrationTest {
         assertEquals(new BigDecimal("142.80"), reloaded.getAmount());
         assertEquals(LocalDate.of(2026, 12, 13), reloaded.getDate());
         assertEquals(TransactionType.EXPENSE, reloaded.getType());
+        assertEquals("Weekly groceries", reloaded.getNotes());
     }
 
     @Test
@@ -146,7 +152,7 @@ class MongoPersistenceIntegrationTest {
         sub.setAmount(new BigDecimal("59.99"));
         sub.setBillingCycle(BillingCycle.MONTHLY);
         sub.setStatus(SubscriptionStatus.ACTIVE);
-        sub.setNextRenewal(LocalDate.of(2027, 1, 5));
+        sub.setNextRenewalDate(LocalDate.of(2027, 1, 5));
         sub.setSourceTransactionIds(List.of(tx.getId()));
         sub = subscriptionRepository.save(sub);
 
@@ -154,7 +160,9 @@ class MongoPersistenceIntegrationTest {
         budget.setUserId(owner.getId());
         budget.setCategory("Subscriptions");
         budget.setLimitAmount(new BigDecimal("120.00"));
-        budget.setPeriod("2026-12");
+        budget.setSpent(new BigDecimal("59.99"));
+        budget.setPeriodKey("2026-12");
+        budget.setPeriod("December 2026");
         budget = budgetRepository.save(budget);
 
         DebtDocument debt = new DebtDocument();
@@ -231,14 +239,18 @@ class MongoPersistenceIntegrationTest {
         b1.setUserId(first.getId());
         b1.setCategory("Groceries");
         b1.setLimitAmount(new BigDecimal("550.00"));
-        b1.setPeriod("2026-12");
+        b1.setSpent(BigDecimal.ZERO);
+        b1.setPeriodKey("2026-12");
+        b1.setPeriod("December 2026");
         budgetRepository.save(b1);
 
         BudgetDocument b2 = new BudgetDocument();
         b2.setUserId(first.getId());
         b2.setCategory("Groceries");
         b2.setLimitAmount(new BigDecimal("600.00"));
-        b2.setPeriod("2026-12");
+        b2.setSpent(BigDecimal.ZERO);
+        b2.setPeriodKey("2026-12");
+        b2.setPeriod("December 2026");
         assertThrows(DuplicateKeyException.class, () -> budgetRepository.save(b2));
     }
 

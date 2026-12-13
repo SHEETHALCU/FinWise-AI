@@ -53,7 +53,9 @@ class AuthControllerTest {
                 "Aarav Sharma",
                 "aarav@finwise.ai",
                 BigDecimal.ZERO,
+                "user",
                 "Personal Plan",
+                "user",
                 new UserPreferences(),
                 Instant.parse("2026-12-13T00:00:00Z")
         );
@@ -105,7 +107,9 @@ class AuthControllerTest {
                 "Aarav Sharma",
                 "aarav@finwise.ai",
                 BigDecimal.ZERO,
+                "user",
                 "Personal Plan",
+                "user",
                 new UserPreferences(),
                 Instant.parse("2026-12-13T00:00:00Z")
         );

@@ -49,7 +49,8 @@ public class AuthService {
         user.setEmail(normalizedEmail);
         user.setPasswordHash(passwordEncoder.encode(request.password()));
         user.setMonthlyIncomeTarget(BigDecimal.ZERO);
-        user.setRole("Personal Plan");
+        user.setRole("user");
+        user.setPlan("Personal Plan");
         user.setPreferences(new UserPreferences());
 
         UserDocument saved;

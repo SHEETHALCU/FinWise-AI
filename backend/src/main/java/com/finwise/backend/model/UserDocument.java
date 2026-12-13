@@ -29,7 +29,8 @@ public class UserDocument {
     @Field(targetType = FieldType.DECIMAL128)
     private BigDecimal monthlyIncomeTarget = BigDecimal.ZERO;
 
-    private String role = "Personal Plan";
+    private String role = "user";
+    private String plan = "Personal Plan";
     private UserPreferences preferences = new UserPreferences();
 
     @CreatedDate
@@ -87,6 +88,14 @@ public class UserDocument {
 
     public void setRole(String role) {
         this.role = role;
+    }
+
+    public String getPlan() {
+        return plan;
+    }
+
+    public void setPlan(String plan) {
+        this.plan = plan;
     }
 
     public UserPreferences getPreferences() {

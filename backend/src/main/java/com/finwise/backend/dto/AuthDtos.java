@@ -46,8 +46,10 @@ public final class AuthDtos {
             String name,
             String email,
             BigDecimal monthlyIncomeTarget,
+            String accountRole,
+            String plan,
             String role,
-            UserPreferences preferences,
+            UserPreferences settings,
             Instant createdAt
     ) {
         public static UserProfileResponse from(UserDocument user) {
@@ -56,7 +58,9 @@ public final class AuthDtos {
                     user.getName(),
                     user.getEmail(),
                     user.getMonthlyIncomeTarget(),
-                    user.getRole(),
+                    user.getRole(),   // accountRole ← users.role (auth: "user" | "admin")
+                    user.getPlan(),   // plan ← users.plan (product tier)
+                    user.getPlan(),   // role (legacy UI field) ← users.plan
                     user.getPreferences(),
                     user.getCreatedAt()
             );
