@@ -76,17 +76,25 @@ jobs:
         working-directory: backend
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-java@v4
         with:
-          node-version: '20'
-      - name: Install and test
+          distribution: 'temurin'
+          java-version: '21'
+          cache: maven
+      - name: Maven test
         run: |
-          if [ ! -f package.json ]; then
-            echo "No package.json yet; skipping backend tests."
+          if [ ! -f pom.xml ]; then
+            echo "No pom.xml yet; skipping backend Maven tests."
             exit 0
           fi
-          if [ -f package-lock.json ]; then npm ci; else npm install; fi
-          npm test --if-present
+          if [ -x ./mvnw ]; then
+            ./mvnw -B test
+          elif [ -f ./mvnw.cmd ]; then
+            chmod +x ./mvnw || true
+            ./mvnw -B test
+          else
+            mvn -B test
+          fi
 
   ai-engine:
     needs: changes
@@ -120,11 +128,11 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Validate database documentation folder
+      - name: Validate database module layout
         run: |
           test -f database/README.md
-          if [ -d database/schemas ] || [ -d database/indexes ] || [ -d database/seeds ]; then
-            ls -la database/
-          else
-            echo "MongoDB layout (schemas/indexes/seeds) not added yet (expected during Phase 2)."
-          fi
+          test -f database/docs/DATA-MODEL.md
+          test -f database/docs/INTEGRATION-CONTRACTS.md
+          test -f database/indexes/create-indexes.mongodb.js
+          test -f database/seeds/seed-finwise.mongodb.js
+          ls -la database/schemas/

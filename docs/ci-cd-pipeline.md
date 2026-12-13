@@ -88,12 +88,14 @@ The repository includes `.github/workflows/ci.yml` to run on every push and pull
 
 | Job | Path trigger | Commands (when present) |
 |-----|--------------|-------------------------|
-| `frontend` | `frontend/**` | `npm ci`, `npm test`, `npm run build` |
-| `backend` | `backend/**` | `./mvnw test` (when `pom.xml` exists) |
+| `frontend` | `frontend/**` | `npm ci`, `npm test`, `npm run build` (**Node — frontend only**) |
+| `backend` | `backend/**` | **Java 21 + Maven:** `./mvnw -B test` when `pom.xml` exists (**never npm**) |
 | `ai-engine` | `ai-engine/**` | `pip install`, `pytest` |
-| `database` | `database/**` | Validate SQL/migration naming (light check) |
+| `database` | `database/**` | Validate MongoDB module docs, `create-indexes.mongodb.js`, and seeds |
 
-Jobs skip gracefully if `package.json` or `requirements.txt` do not exist yet.
+**Important:** Backend CI must use **Maven** (`./mvnw -B test`). Do **not** run `npm ci` / `npm test` in `backend/`.
+
+Jobs skip gracefully if module roots are incomplete (`frontend/package.json`, `backend/pom.xml`, or AI `requirements.txt`).
 
 ---
 

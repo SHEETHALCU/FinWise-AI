@@ -40,9 +40,16 @@ Connection: `MONGODB_URI` in [.env.example](../.env.example).
 
 ---
 
-## 4. Historical note
+## 4. Backend stack rule (non-negotiable)
 
-Early drafts of [task-allocation.md](./task-allocation.md) and some architecture text referenced **Node.js/Express** and **Mongoose**. The team backend direction is **Spring Boot + Spring Data MongoDB** (see [backend/README.md](../backend/README.md)). Do not implement both backends.
+| Correct | Incorrect (do not document or implement) |
+|---------|------------------------------------------|
+| **Java 21 + Spring Boot 4.2 + Spring Data MongoDB + Maven** | Node.js / Express / Mongoose for the API |
+| CI: `./mvnw test` / `./mvnw package` in `backend/` | CI: `npm ci` / `npm test` in `backend/` |
+
+Node.js/npm is **only** for the **React frontend**. Any leftover Node/Express/Mongoose wording for the backend is obsolete and must be treated as an error.
+
+See [backend/README.md](../backend/README.md).
 
 ---
 
@@ -50,10 +57,10 @@ Early drafts of [task-allocation.md](./task-allocation.md) and some architecture
 
 | Member | Install |
 |--------|---------|
-| 1 | Node.js LTS, npm |
-| 2 | Java 21 JDK, Maven wrapper in `backend/` when bootstrapped |
-| 3 | Python 3.11+, pip |
-| 4 | MongoDB, Compass, Docker (integration) |
+| 1 (frontend) | Node.js LTS, npm |
+| 2 (backend) | **Java 21 JDK**, Maven wrapper (`mvnw`) in `backend/` |
+| 3 (AI) | Python 3.11+, pip |
+| 4 (database) | MongoDB, Compass, Docker (integration) |
 
 ---
 

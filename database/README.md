@@ -13,9 +13,11 @@
 | 2 | [docs/DATA-MODEL.md](./docs/DATA-MODEL.md) — **v2.1 collections + behavioral contracts** (share with backend) |
 | 3 | [docs/TEAM-WORKFLOW.md](./docs/TEAM-WORKFLOW.md) |
 | 4 | [docs/INTEGRATION-SMOKE-TEST.md](./docs/INTEGRATION-SMOKE-TEST.md) |
-| 5 | [docs/INTEGRATION-CONTRACTS.md](./docs/INTEGRATION-CONTRACTS.md) — **frontend + AI field mappings (v2)** |
-| 6 | [docs/BACKEND-INTEGRATION.md](./docs/BACKEND-INTEGRATION.md) — pointer to contracts |
-| 7 | [docs/SPRING-DATA-MONGODB.md](./docs/SPRING-DATA-MONGODB.md) — Decimal128, ObjectId, `_class`, indexes |
+| 5 | [docs/INTEGRATION-CONTRACTS.md](./docs/INTEGRATION-CONTRACTS.md) — **frontend + AI field mappings (v2.1)** |
+| 6 | [docs/INTEGRATION-SIGNOFF.md](./docs/INTEGRATION-SIGNOFF.md) — **backend/AI sign-off checklist** |
+| 7 | [docs/BACKEND-INTEGRATION.md](./docs/BACKEND-INTEGRATION.md) — pointer to contracts |
+| 8 | [docs/SPRING-DATA-MONGODB.md](./docs/SPRING-DATA-MONGODB.md) — Decimal128, ObjectId, `_class`, indexes |
+| 9 | [FINAL-CHECKS.md](./FINAL-CHECKS.md) — Spring/CI/index verification log |
 
 ## Project docs (repo root)
 

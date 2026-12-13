@@ -1,30 +1,39 @@
-# Final checks (2026-12-13)
+# Final checks (PR #5)
 
-## 1. Spring Boot + Spring Data MongoDB
+## 1. Spring Boot + Spring Data MongoDB (consistent)
 
-- `database/` docs specify Spring Boot / Spring Data MongoDB / `@Document` only.
-- No Mongoose/Express implementation instructions under `database/`.
-- Repo docs (`technology-alignment`, `task-allocation`, `integration-guide`) align with Spring Boot 4.2 + Spring Data MongoDB.
+| Location | Backend stack |
+|----------|---------------|
+| `docs/technology-alignment.md` | Java 21 + Spring Boot 4.2 + Spring Data MongoDB + Maven only |
+| `docs/ci-cd-pipeline.md` | Maven for backend; npm **frontend only** |
+| `.github/workflows/ci.yml` | `setup-java` 21 + `./mvnw -B test` (not npm) |
+| `database/` docs | Spring `@Document` / Spring Data MongoDB |
+| `backend/README.md` | Spring Boot 4.2.0 |
 
-## 2. Index + seed scripts (executed)
+**Forbidden for backend:** Node.js, Express, Mongoose, `npm ci` in `backend/`.
 
-Ran against Docker `mongo:7` (`finwise-mongo-check`):
+## 2. Indexes (executed)
+
+Command:
+
+```text
+mongosh "mongodb://localhost:27017/finwise" database/indexes/create-indexes.mongodb.js
+```
+
+Result on Docker `mongo:7`:
 
 ```text
 FinWise indexes (v2.1) applied on database: finwise
-FinWise seed (v2.1) complete for demo@finwise.local
 ```
 
-Verified: 8 collections populated; `amount` BSON `Decimal128`; budget `spent` `9.99`; email lowercase; unique email index `users_email_unique`; `role=user`, `plan=Personal Plan`.
+Expected index names include: `users_email_unique`, `transactions_userId_date`, `transactions_userId_category`, `transactions_userId_category_date`, `subscriptions_userId_status`, `subscriptions_userId_nextRenewalDate`, `subscriptions_userId_duplicateOfId`, `budgets_user_category_periodKey_unique`, `budgets_userId_periodKey`, `debts_userId`, `financial_goals_userId`, `assistant_sessions_userId_updatedAt`, `assistant_messages_userId_sessionId_createdAt`.
 
-## 3. AI Engine contract match
+## 3. Seed + Decimal128 (executed)
 
-`INTEGRATION-CONTRACTS.md` v2.1 matches `ai-engine/app/schemas.py`:
+`seed-finwise.mongodb.js` loads demo data; expense `amount` BSON type **Decimal128**; unique email index present.
 
-- Transaction → `transaction_id`, `tx_date`, `merchant_name`, `description`, `tx_type` debit/credit
-- Subscriptions → `cadence` ↔ `billingCycle` (same enum set)
-- Debts → `apr_pct`, `minimum_payment`; goals → `target_amount` / `current_amount` / `target_months`
-- Assistant → `message`/`question`, `used_llm` ↔ `usedLlm`
-- Endpoints: `/v1/subscriptions/analyze`, `/v1/assistant/chat` (backend-only)
+## 4. Backend + AI sign-off packet
 
-**Working contract for backend:** DATA-MODEL v2.1 + INTEGRATION-CONTRACTS v2.1.
+See [docs/INTEGRATION-SIGNOFF.md](./docs/INTEGRATION-SIGNOFF.md) — collection names, ID formats, dates, money, and AI enum mappings verified against `ai-engine/app/schemas.py`.
+
+**Working contract:** DATA-MODEL v2.1 + INTEGRATION-CONTRACTS v2.1 (no schema redesign).
