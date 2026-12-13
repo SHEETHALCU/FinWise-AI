@@ -1,7 +1,7 @@
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AppRoutes } from '../App';
 import { AuthProvider } from '../context/AuthContext';
 
@@ -18,6 +18,11 @@ function renderWithRoute(initialRoute = '/login') {
 describe('FinWise AI Frontend', () => {
   beforeEach(() => {
     localStorage.clear();
+  });
+
+  afterEach(() => {
+    vi.unstubAllEnvs();
+    vi.restoreAllMocks();
   });
 
   it('redirects unauthenticated users to the login screen', () => {
@@ -131,5 +136,54 @@ describe('FinWise AI Frontend', () => {
     await waitFor(() => {
       expect(screen.getByText(/\$137\.95\/month \(\$1,655\.40\/year\)/i)).toBeInTheDocument();
     });
+  });
+
+  it('handles HTTP 401 by clearing stale tokens and redirecting to login without interfering with auth routes', async () => {
+    vi.stubEnv('VITE_USE_MOCKS', 'false');
+    vi.resetModules();
+
+    const fetchMock = vi.fn().mockResolvedValue({
+      ok: false,
+      status: 401,
+      json: async () => ({ message: 'Token expired' }),
+    });
+    vi.stubGlobal('fetch', fetchMock);
+
+    const { transactionsApi: liveTransactionsApi, authApi: liveAuthApi } = await import(
+      '../services/apiClient'
+    );
+    const { AuthProvider: LiveAuthProvider } = await import('../context/AuthContext');
+    const { AppRoutes: LiveAppRoutes } = await import('../App');
+
+    localStorage.setItem('finwise_token', 'stale-jwt');
+    localStorage.setItem(
+      'finwise_user',
+      JSON.stringify({ id: 'usr_1', name: 'Aarav Sharma', email: 'aarav@finwise.ai' })
+    );
+
+    render(
+      <LiveAuthProvider>
+        <MemoryRouter initialEntries={['/transactions']}>
+          <LiveAppRoutes />
+        </MemoryRouter>
+      </LiveAuthProvider>
+    );
+
+    await expect(liveTransactionsApi.list()).rejects.toThrow(/Token expired/i);
+
+    await waitFor(() => {
+      expect(screen.getByText(/Welcome back/i)).toBeInTheDocument();
+    });
+    expect(localStorage.getItem('finwise_token')).toBeNull();
+    expect(localStorage.getItem('finwise_user')).toBeNull();
+
+    // Login 401 should surface error without clearing or looping
+    await expect(
+      liveAuthApi.login({ email: 'aarav@finwise.ai', password: 'wrong' })
+    ).rejects.toThrow(/Token expired/i);
+
+    vi.unstubAllGlobals();
+    vi.unstubAllEnvs();
+    vi.resetModules();
   });
 });

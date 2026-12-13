@@ -10,6 +10,7 @@ import {
   calculateIncomeChangePct,
   calculateSubscriptionSummary,
   calculateTransactionSummary,
+  deriveCashflowFromTransactions,
 } from '../utils/finance';
 
 describe('Financial calculations & mock data consistency', () => {
@@ -64,5 +65,22 @@ describe('Financial calculations & mock data consistency', () => {
 
     const spotify = INITIAL_SUBSCRIPTIONS.find((s) => s.id === 'sub_04');
     expect(spotify.aiInsight).not.toMatch(/Renewing in 2 days/i);
+  });
+
+  it('derives six monthly cashflow totals from transaction dates and amounts', () => {
+    expect(deriveCashflowFromTransactions([])).toEqual([]);
+
+    const derived = deriveCashflowFromTransactions([
+      { date: '2026-10-05', type: 'income', amount: 4000 },
+      { date: '2026-10-12', type: 'expense', amount: 1500.25 },
+      { date: '2026-12-01', type: 'income', amount: 5400 },
+      { date: '2026-12-03', type: 'expense', amount: 1200.5 },
+    ]);
+
+    expect(derived).toHaveLength(6);
+    expect(derived[0]).toEqual({ month: 'Jul', income: 0, expenses: 0 });
+    expect(derived[3]).toEqual({ month: 'Oct', income: 4000, expenses: 1500.25 });
+    expect(derived[4]).toEqual({ month: 'Nov', income: 0, expenses: 0 });
+    expect(derived[5]).toEqual({ month: 'Dec', income: 5400, expenses: 1200.5 });
   });
 });

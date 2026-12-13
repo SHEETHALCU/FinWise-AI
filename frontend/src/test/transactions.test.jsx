@@ -4,6 +4,7 @@ import { MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AppRoutes } from '../App';
 import { AuthProvider } from '../context/AuthContext';
+import { parseCsvTransactions } from '../pages/TransactionsPage';
 import { transactionsApi } from '../services/apiClient';
 
 function renderTransactionsRoute() {
@@ -206,5 +207,62 @@ describe('Transactions page loading & error handling', () => {
     await user.type(screen.getByPlaceholderText(/Search merchant or category/i), 'Consulting');
     expect(screen.getByText('Design Consulting')).toBeInTheDocument();
     expect(screen.queryByText('TechCorp Payroll')).not.toBeInTheDocument();
+  });
+
+  it('parses CSV rows with quoted commas, escaped quotes, and skips malformed rows safely', () => {
+    const csv = [
+      'date,merchant,category,type,amount,notes',
+      '2026-12-10,"Whole Foods, Inc.",Groceries,expense,42.50,"Fruits, veggies"',
+      '2026-12-11,"Joe ""The Chef"" Bistro",Dining,expense,28.00,"Lunch"',
+      '2026-12-12,Bad Row,Dining,expense,not-a-number,Invalid amount',
+      '2026-12-12,Short Row,Dining',
+      '2026-12-12,,Groceries,expense,10.00,Missing merchant',
+    ].join('\r\n');
+
+    const result = parseCsvTransactions(csv);
+    expect(result.error).toBe('');
+    expect(result.skippedCount).toBe(3);
+    expect(result.rows).toHaveLength(2);
+    expect(result.rows[0]).toEqual({
+      date: '2026-12-10',
+      merchant: 'Whole Foods, Inc.',
+      category: 'Groceries',
+      type: 'expense',
+      amount: 42.5,
+      notes: 'Fruits, veggies',
+    });
+    expect(result.rows[1].merchant).toBe('Joe "The Chef" Bistro');
+
+    const invalidOnly = parseCsvTransactions('date,merchant,category,type,amount\n2026-12-10,X,Y,expense,-5');
+    expect(invalidOnly.rows).toEqual([]);
+    expect(invalidOnly.error).toMatch(/No valid transaction rows found/i);
+  });
+
+  it('imports quoted CSV files cleanly through the Transactions upload control', async () => {
+    const user = userEvent.setup();
+    const { container } = renderTransactionsRoute();
+
+    await waitFor(() => {
+      expect(screen.getByText('TechCorp Payroll')).toBeInTheDocument();
+    });
+
+    const csvContent = [
+      'date,merchant,category,type,amount,notes',
+      '2026-12-12,"Acme, LLC",Freelance,income,350.00,"Design, Q4"',
+      '2026-12-12,Broken,Dining,expense,bad,Skip me',
+    ].join('\n');
+    const file = new File([csvContent], 'december.csv', { type: 'text/csv' });
+    // Ensure File.prototype.text works cleanly in jsdom
+    file.text = async () => csvContent;
+
+    const fileInput = container.querySelector('input[type="file"]');
+    await user.upload(fileInput, file);
+
+    await waitFor(() => {
+      expect(screen.getByText('Acme, LLC')).toBeInTheDocument();
+    });
+    expect(
+      screen.getByText(/Imported 1 transactions from december\.csv \(1 malformed row skipped\)\./i)
+    ).toBeInTheDocument();
   });
 });

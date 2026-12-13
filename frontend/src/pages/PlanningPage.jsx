@@ -1,15 +1,39 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertCircle,
+  CheckCircle2,
   Landmark,
   Plus,
   RotateCcw,
   Sparkles,
   Target,
   TrendingUp,
+  Wallet,
 } from 'lucide-react';
 import { planningApi } from '../services/apiClient';
 import { formatCurrency, formatDate, formatExactCurrency } from '../utils/formatters';
+
+function createEmptyGoalForm() {
+  return {
+    name: '',
+    targetAmount: '',
+    currentAmount: '',
+    monthlyContribution: '',
+    targetDate: '',
+  };
+}
+
+function createEmptyDebtForm() {
+  return {
+    name: '',
+    lender: '',
+    balance: '',
+    originalAmount: '',
+    apr: '',
+    minimumPayment: '',
+    dueDate: new Date().toISOString().slice(0, 10),
+  };
+}
 
 export default function PlanningPage() {
   const [budgets, setBudgets] = useState([]);
@@ -18,17 +42,39 @@ export default function PlanningPage() {
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState('');
 
+  // Budget modal
   const [showBudgetModal, setShowBudgetModal] = useState(false);
   const [budgetForm, setBudgetForm] = useState({ category: '', limit: '' });
   const [creatingBudget, setCreatingBudget] = useState(false);
   const [budgetError, setBudgetError] = useState('');
 
+  // Goal modal & boost state
+  const [showGoalModal, setShowGoalModal] = useState(false);
+  const [goalForm, setGoalForm] = useState(createEmptyGoalForm);
+  const [creatingGoal, setCreatingGoal] = useState(false);
+  const [goalError, setGoalError] = useState('');
   const [boostingGoalIds, setBoostingGoalIds] = useState({});
+
+  // Debt modal & log payment modal
+  const [showDebtModal, setShowDebtModal] = useState(false);
+  const [debtForm, setDebtForm] = useState(createEmptyDebtForm);
+  const [creatingDebt, setCreatingDebt] = useState(false);
+  const [debtError, setDebtError] = useState('');
+
+  const [paymentDebt, setPaymentDebt] = useState(null);
+  const [paymentAmount, setPaymentAmount] = useState('');
+  const [recordingPayment, setRecordingPayment] = useState(false);
+  const [paymentError, setPaymentError] = useState('');
+
   const [actionError, setActionError] = useState('');
+  const [actionSuccess, setActionSuccess] = useState('');
 
   const mountedRef = useRef(true);
   const loadingRef = useRef(false);
   const creatingBudgetRef = useRef(false);
+  const creatingGoalRef = useRef(false);
+  const creatingDebtRef = useRef(false);
+  const recordingPaymentRef = useRef(false);
   const boostingGoalRef = useRef(new Set());
 
   useEffect(() => {
@@ -78,6 +124,45 @@ export default function PlanningPage() {
     setShowBudgetModal(false);
   };
 
+  const openGoalModal = () => {
+    setGoalError('');
+    setShowGoalModal(true);
+  };
+
+  const closeGoalModal = () => {
+    if (creatingGoalRef.current) return;
+    setGoalError('');
+    setShowGoalModal(false);
+  };
+
+  const openDebtModal = () => {
+    setDebtError('');
+    setShowDebtModal(true);
+  };
+
+  const closeDebtModal = () => {
+    if (creatingDebtRef.current) return;
+    setDebtError('');
+    setShowDebtModal(false);
+  };
+
+  const openPaymentModal = (debt) => {
+    setPaymentError('');
+    setPaymentDebt(debt);
+    const defaultAmt = Math.min(
+      Number(debt.balance) || 0,
+      Number(debt.minimumPayment) || Number(debt.balance) || 0
+    );
+    setPaymentAmount(defaultAmt > 0 ? String(defaultAmt) : '');
+  };
+
+  const closePaymentModal = () => {
+    if (recordingPaymentRef.current) return;
+    setPaymentError('');
+    setPaymentDebt(null);
+    setPaymentAmount('');
+  };
+
   const handleCreateBudget = async (e) => {
     e.preventDefault();
     if (creatingBudgetRef.current) return;
@@ -97,6 +182,7 @@ export default function PlanningPage() {
     setCreatingBudget(true);
     setBudgetError('');
     setActionError('');
+    setActionSuccess('');
 
     try {
       const created = await planningApi.createBudget({ category, limit });
@@ -104,6 +190,7 @@ export default function PlanningPage() {
       setBudgets((prev) => [...prev, created]);
       setBudgetForm({ category: '', limit: '' });
       setShowBudgetModal(false);
+      setActionSuccess(`Budget "${created.category}" added.`);
     } catch (err) {
       if (mountedRef.current) {
         setBudgetError(err?.message || 'Unable to create budget. Please try again.');
@@ -116,18 +203,197 @@ export default function PlanningPage() {
     }
   };
 
+  const handleCreateGoal = async (e) => {
+    e.preventDefault();
+    if (creatingGoalRef.current) return;
+
+    const name = goalForm.name.trim();
+    const targetAmount = Number(goalForm.targetAmount);
+    const currentAmount = goalForm.currentAmount === '' ? 0 : Number(goalForm.currentAmount);
+    const monthlyContribution =
+      goalForm.monthlyContribution === '' ? 100 : Number(goalForm.monthlyContribution);
+
+    if (name.length < 2) {
+      setGoalError('Goal name must be at least 2 characters.');
+      return;
+    }
+    if (!Number.isFinite(targetAmount) || targetAmount <= 0) {
+      setGoalError('Target amount must be greater than 0.');
+      return;
+    }
+    if (!Number.isFinite(currentAmount) || currentAmount < 0) {
+      setGoalError('Current saved amount cannot be negative.');
+      return;
+    }
+    if (!Number.isFinite(monthlyContribution) || monthlyContribution < 0) {
+      setGoalError('Monthly contribution cannot be negative.');
+      return;
+    }
+    if (!goalForm.targetDate) {
+      setGoalError('Please choose a target date.');
+      return;
+    }
+
+    creatingGoalRef.current = true;
+    setCreatingGoal(true);
+    setGoalError('');
+    setActionError('');
+    setActionSuccess('');
+
+    try {
+      const created = await planningApi.createGoal({
+        name,
+        targetAmount,
+        currentAmount,
+        monthlyContribution,
+        targetDate: goalForm.targetDate,
+      });
+      if (!mountedRef.current) return;
+      setGoals((prev) => [...prev, created]);
+      setGoalForm(createEmptyGoalForm());
+      setShowGoalModal(false);
+      setActionSuccess(`Goal "${created.name}" created.`);
+    } catch (err) {
+      if (mountedRef.current) {
+        setGoalError(err?.message || 'Unable to create goal. Please try again.');
+      }
+    } finally {
+      creatingGoalRef.current = false;
+      if (mountedRef.current) {
+        setCreatingGoal(false);
+      }
+    }
+  };
+
+  const handleCreateDebt = async (e) => {
+    e.preventDefault();
+    if (creatingDebtRef.current) return;
+
+    const name = debtForm.name.trim();
+    const lender = debtForm.lender.trim();
+    const balance = Number(debtForm.balance);
+    const originalAmount =
+      debtForm.originalAmount === '' ? balance : Number(debtForm.originalAmount);
+    const apr = debtForm.apr === '' ? 0 : Number(debtForm.apr);
+    const minimumPayment = debtForm.minimumPayment === '' ? 0 : Number(debtForm.minimumPayment);
+
+    if (name.length < 2) {
+      setDebtError('Debt name must be at least 2 characters.');
+      return;
+    }
+    if (!lender) {
+      setDebtError('Please enter a lender name.');
+      return;
+    }
+    if (!Number.isFinite(balance) || balance <= 0) {
+      setDebtError('Current balance must be greater than 0.');
+      return;
+    }
+    if (!Number.isFinite(originalAmount) || originalAmount < balance) {
+      setDebtError('Original amount must be at least the current balance.');
+      return;
+    }
+    if (!Number.isFinite(apr) || apr < 0 || apr > 100) {
+      setDebtError('APR must be between 0 and 100.');
+      return;
+    }
+    if (!Number.isFinite(minimumPayment) || minimumPayment < 0) {
+      setDebtError('Minimum payment cannot be negative.');
+      return;
+    }
+
+    creatingDebtRef.current = true;
+    setCreatingDebt(true);
+    setDebtError('');
+    setActionError('');
+    setActionSuccess('');
+
+    try {
+      const created = await planningApi.createDebt({
+        name,
+        lender,
+        balance,
+        originalAmount,
+        apr,
+        minimumPayment,
+        dueDate: debtForm.dueDate,
+      });
+      if (!mountedRef.current) return;
+      setDebts((prev) => [...prev, created]);
+      setDebtForm(createEmptyDebtForm());
+      setShowDebtModal(false);
+      setActionSuccess(`Debt "${created.name}" added.`);
+    } catch (err) {
+      if (mountedRef.current) {
+        setDebtError(err?.message || 'Unable to add debt. Please try again.');
+      }
+    } finally {
+      creatingDebtRef.current = false;
+      if (mountedRef.current) {
+        setCreatingDebt(false);
+      }
+    }
+  };
+
+  const handleLogPayment = async (e) => {
+    e.preventDefault();
+    if (!paymentDebt || recordingPaymentRef.current) return;
+
+    const amount = Number(paymentAmount);
+    if (!Number.isFinite(amount) || amount <= 0) {
+      setPaymentError('Enter a payment amount greater than 0.');
+      return;
+    }
+    if (amount > Number(paymentDebt.balance)) {
+      setPaymentError(
+        `Payment cannot exceed the remaining balance (${formatExactCurrency(paymentDebt.balance)}).`
+      );
+      return;
+    }
+
+    recordingPaymentRef.current = true;
+    setRecordingPayment(true);
+    setPaymentError('');
+    setActionError('');
+    setActionSuccess('');
+
+    try {
+      const updated = await planningApi.payDebt(paymentDebt.id, amount);
+      if (!mountedRef.current) return;
+      if (updated) {
+        setDebts((prev) => prev.map((d) => (d.id === paymentDebt.id ? updated : d)));
+        setActionSuccess(
+          `Logged ${formatExactCurrency(amount)} payment toward "${updated.name}".`
+        );
+      }
+      setPaymentDebt(null);
+      setPaymentAmount('');
+    } catch (err) {
+      if (mountedRef.current) {
+        setPaymentError(err?.message || 'Unable to log payment. Please try again.');
+      }
+    } finally {
+      recordingPaymentRef.current = false;
+      if (mountedRef.current) {
+        setRecordingPayment(false);
+      }
+    }
+  };
+
   const handleBoostGoal = async (goalId) => {
     if (boostingGoalRef.current.has(goalId)) return;
 
     boostingGoalRef.current.add(goalId);
     setBoostingGoalIds((prev) => ({ ...prev, [goalId]: true }));
     setActionError('');
+    setActionSuccess('');
 
     try {
       const updated = await planningApi.contributeGoal(goalId, 100);
       if (!mountedRef.current) return;
       if (updated) {
         setGoals((prev) => prev.map((g) => (g.id === goalId ? updated : g)));
+        setActionSuccess(`Added $100 contribution to "${updated.name}".`);
       }
     } catch (err) {
       if (mountedRef.current) {
@@ -155,7 +421,8 @@ export default function PlanningPage() {
     const overrunPct = topOver
       ? (((topOver.spent - topOver.limit) / topOver.limit) * 100).toFixed(1)
       : null;
-    const topDebt = [...debts].sort((a, b) => b.apr - a.apr)[0] || null;
+    const activeDebts = debts.filter((d) => Number(d.balance) > 0);
+    const topDebt = [...activeDebts].sort((a, b) => b.apr - a.apr)[0] || null;
     const annualInterest = topDebt
       ? Math.round(topDebt.balance * (topDebt.apr / 100))
       : null;
@@ -215,6 +482,26 @@ export default function PlanningPage() {
             type="button"
             className="btn btn-ghost btn-sm"
             onClick={() => setActionError('')}
+          >
+            Dismiss
+          </button>
+        </div>
+      )}
+
+      {actionSuccess && (
+        <div
+          className="alert-banner alert-success"
+          role="status"
+          style={{ alignItems: 'center', justifyContent: 'space-between' }}
+        >
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+            <CheckCircle2 size={18} aria-hidden="true" style={{ flexShrink: 0 }} />
+            <span>{actionSuccess}</span>
+          </div>
+          <button
+            type="button"
+            className="btn btn-ghost btn-sm"
+            onClick={() => setActionSuccess('')}
           >
             Dismiss
           </button>
@@ -334,7 +621,16 @@ export default function PlanningPage() {
               <h2 className="card-title">Financial Goals</h2>
               <p className="card-subtitle">Track savings targets &amp; monthly contributions</p>
             </div>
-            <Target size={18} color="var(--brand-primary)" aria-hidden="true" />
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+              <Target size={18} color="var(--brand-primary)" aria-hidden="true" />
+              <button
+                type="button"
+                className="btn btn-primary btn-sm"
+                onClick={openGoalModal}
+              >
+                <Plus size={14} aria-hidden="true" /> New Goal
+              </button>
+            </div>
           </div>
 
           {goals.length === 0 ? (
@@ -360,6 +656,8 @@ export default function PlanningPage() {
                         display: 'flex',
                         justifyContent: 'space-between',
                         alignItems: 'center',
+                        gap: 8,
+                        flexWrap: 'wrap',
                         marginBottom: 6,
                       }}
                     >
@@ -388,6 +686,8 @@ export default function PlanningPage() {
                       style={{
                         display: 'flex',
                         justifyContent: 'space-between',
+                        gap: 8,
+                        flexWrap: 'wrap',
                         fontSize: 12,
                         color: 'var(--text-secondary)',
                       }}
@@ -410,7 +710,16 @@ export default function PlanningPage() {
               <h2 className="card-title">Debt Management</h2>
               <p className="card-subtitle">Balances, APRs, and upcoming minimum payments</p>
             </div>
-            <Landmark size={18} color="var(--brand-ai)" aria-hidden="true" />
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+              <Landmark size={18} color="var(--brand-ai)" aria-hidden="true" />
+              <button
+                type="button"
+                className="btn btn-primary btn-sm"
+                onClick={openDebtModal}
+              >
+                <Plus size={14} aria-hidden="true" /> New Debt
+              </button>
+            </div>
           </div>
 
           {debts.length === 0 ? (
@@ -423,6 +732,7 @@ export default function PlanningPage() {
                 const paidPct = Math.round(
                   ((debt.originalAmount - debt.balance) / Math.max(debt.originalAmount, 1)) * 100
                 );
+                const isPaidOff = Number(debt.balance) <= 0;
                 return (
                   <div
                     key={debt.id}
@@ -437,6 +747,8 @@ export default function PlanningPage() {
                         display: 'flex',
                         justifyContent: 'space-between',
                         alignItems: 'center',
+                        gap: 8,
+                        flexWrap: 'wrap',
                         marginBottom: 4,
                       }}
                     >
@@ -447,16 +759,25 @@ export default function PlanningPage() {
                         </div>
                       </div>
                       <span
-                        className={`badge ${debt.apr >= 15 ? 'badge-danger' : 'badge-info'}`}
+                        className={`badge ${
+                          isPaidOff
+                            ? 'badge-success'
+                            : debt.apr >= 15
+                            ? 'badge-danger'
+                            : 'badge-info'
+                        }`}
                       >
-                        {debt.apr}% APR
+                        {isPaidOff ? 'Paid Off' : `${debt.apr}% APR`}
                       </span>
                     </div>
 
                     <div className="progress-track" style={{ margin: '10px 0 8px' }}>
                       <div
                         className="progress-fill"
-                        style={{ width: `${Math.max(paidPct, 8)}%`, background: 'var(--brand-ai)' }}
+                        style={{
+                          width: `${isPaidOff ? 100 : Math.max(paidPct, 8)}%`,
+                          background: isPaidOff ? 'var(--color-success)' : 'var(--brand-ai)',
+                        }}
                       />
                     </div>
 
@@ -465,12 +786,27 @@ export default function PlanningPage() {
                       style={{
                         display: 'flex',
                         justifyContent: 'space-between',
+                        alignItems: 'center',
+                        gap: 8,
+                        flexWrap: 'wrap',
                         fontSize: 12,
                         color: 'var(--text-secondary)',
                       }}
                     >
-                      <span>Remaining: {formatCurrency(debt.balance)}</span>
-                      <span>Min payment: {formatExactCurrency(debt.minimumPayment)}/mo</span>
+                      <span>
+                        Remaining: {formatCurrency(debt.balance)} • Min:{' '}
+                        {formatExactCurrency(debt.minimumPayment)}/mo
+                      </span>
+                      <button
+                        type="button"
+                        className="btn btn-secondary btn-sm"
+                        onClick={() => openPaymentModal(debt)}
+                        disabled={isPaidOff}
+                        aria-label={`Log payment for ${debt.name}`}
+                      >
+                        <Wallet size={13} aria-hidden="true" />
+                        <span>{isPaidOff ? 'Paid Off' : 'Log Payment'}</span>
+                      </button>
                     </div>
                   </div>
                 );
@@ -553,6 +889,387 @@ export default function PlanningPage() {
                 </button>
                 <button type="submit" className="btn btn-primary" disabled={creatingBudget}>
                   {creatingBudget ? 'Saving...' : 'Save Budget'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {showGoalModal && (
+        <div
+          className="modal-backdrop"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Create Financial Goal"
+        >
+          <div className="modal-card">
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+              <h2 className="card-title">Create Financial Goal</h2>
+              <button
+                type="button"
+                className="btn btn-ghost btn-sm"
+                onClick={closeGoalModal}
+                disabled={creatingGoal}
+              >
+                Close
+              </button>
+            </div>
+
+            {goalError && (
+              <div className="alert-banner alert-danger" role="alert" style={{ padding: 10 }}>
+                <AlertCircle size={16} aria-hidden="true" style={{ flexShrink: 0, marginTop: 2 }} />
+                <span style={{ fontSize: 13 }}>{goalError}</span>
+              </div>
+            )}
+
+            <form
+              onSubmit={handleCreateGoal}
+              noValidate
+              style={{ display: 'flex', flexDirection: 'column', gap: 12 }}
+            >
+              <div className="form-group">
+                <label className="form-label" htmlFor="goal-name">
+                  Goal Name
+                </label>
+                <input
+                  id="goal-name"
+                  className="input"
+                  placeholder="e.g. Home Down Payment"
+                  value={goalForm.name}
+                  onChange={(e) => setGoalForm({ ...goalForm, name: e.target.value })}
+                  disabled={creatingGoal}
+                  required
+                />
+              </div>
+
+              <div className="grid-2" style={{ gap: 12 }}>
+                <div className="form-group">
+                  <label className="form-label" htmlFor="goal-target">
+                    Target Amount ($)
+                  </label>
+                  <input
+                    id="goal-target"
+                    type="number"
+                    min="1"
+                    step="0.01"
+                    className="input"
+                    placeholder="5000"
+                    value={goalForm.targetAmount}
+                    onChange={(e) => setGoalForm({ ...goalForm, targetAmount: e.target.value })}
+                    disabled={creatingGoal}
+                    required
+                  />
+                </div>
+
+                <div className="form-group">
+                  <label className="form-label" htmlFor="goal-current">
+                    Current Saved ($)
+                  </label>
+                  <input
+                    id="goal-current"
+                    type="number"
+                    min="0"
+                    step="0.01"
+                    className="input"
+                    placeholder="0"
+                    value={goalForm.currentAmount}
+                    onChange={(e) => setGoalForm({ ...goalForm, currentAmount: e.target.value })}
+                    disabled={creatingGoal}
+                  />
+                </div>
+              </div>
+
+              <div className="grid-2" style={{ gap: 12 }}>
+                <div className="form-group">
+                  <label className="form-label" htmlFor="goal-monthly">
+                    Monthly Contribution ($)
+                  </label>
+                  <input
+                    id="goal-monthly"
+                    type="number"
+                    min="0"
+                    step="1"
+                    className="input"
+                    placeholder="250"
+                    value={goalForm.monthlyContribution}
+                    onChange={(e) =>
+                      setGoalForm({ ...goalForm, monthlyContribution: e.target.value })
+                    }
+                    disabled={creatingGoal}
+                  />
+                </div>
+
+                <div className="form-group">
+                  <label className="form-label" htmlFor="goal-date">
+                    Target Date
+                  </label>
+                  <input
+                    id="goal-date"
+                    type="date"
+                    className="input"
+                    value={goalForm.targetDate}
+                    onChange={(e) => setGoalForm({ ...goalForm, targetDate: e.target.value })}
+                    disabled={creatingGoal}
+                    required
+                  />
+                </div>
+              </div>
+
+              <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8 }}>
+                <button
+                  type="button"
+                  className="btn btn-secondary"
+                  onClick={closeGoalModal}
+                  disabled={creatingGoal}
+                >
+                  Cancel
+                </button>
+                <button type="submit" className="btn btn-primary" disabled={creatingGoal}>
+                  {creatingGoal ? 'Saving Goal...' : 'Save Goal'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {showDebtModal && (
+        <div
+          className="modal-backdrop"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Add Debt Account"
+        >
+          <div className="modal-card">
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+              <h2 className="card-title">Add Debt Account</h2>
+              <button
+                type="button"
+                className="btn btn-ghost btn-sm"
+                onClick={closeDebtModal}
+                disabled={creatingDebt}
+              >
+                Close
+              </button>
+            </div>
+
+            {debtError && (
+              <div className="alert-banner alert-danger" role="alert" style={{ padding: 10 }}>
+                <AlertCircle size={16} aria-hidden="true" style={{ flexShrink: 0, marginTop: 2 }} />
+                <span style={{ fontSize: 13 }}>{debtError}</span>
+              </div>
+            )}
+
+            <form
+              onSubmit={handleCreateDebt}
+              noValidate
+              style={{ display: 'flex', flexDirection: 'column', gap: 12 }}
+            >
+              <div className="grid-2" style={{ gap: 12 }}>
+                <div className="form-group">
+                  <label className="form-label" htmlFor="debt-name">
+                    Debt Name
+                  </label>
+                  <input
+                    id="debt-name"
+                    className="input"
+                    placeholder="e.g. Auto Loan"
+                    value={debtForm.name}
+                    onChange={(e) => setDebtForm({ ...debtForm, name: e.target.value })}
+                    disabled={creatingDebt}
+                    required
+                  />
+                </div>
+
+                <div className="form-group">
+                  <label className="form-label" htmlFor="debt-lender">
+                    Lender
+                  </label>
+                  <input
+                    id="debt-lender"
+                    className="input"
+                    placeholder="e.g. Ally Bank"
+                    value={debtForm.lender}
+                    onChange={(e) => setDebtForm({ ...debtForm, lender: e.target.value })}
+                    disabled={creatingDebt}
+                    required
+                  />
+                </div>
+              </div>
+
+              <div className="grid-2" style={{ gap: 12 }}>
+                <div className="form-group">
+                  <label className="form-label" htmlFor="debt-balance">
+                    Current Balance ($)
+                  </label>
+                  <input
+                    id="debt-balance"
+                    type="number"
+                    min="0.01"
+                    step="0.01"
+                    className="input"
+                    placeholder="3500"
+                    value={debtForm.balance}
+                    onChange={(e) => setDebtForm({ ...debtForm, balance: e.target.value })}
+                    disabled={creatingDebt}
+                    required
+                  />
+                </div>
+
+                <div className="form-group">
+                  <label className="form-label" htmlFor="debt-original">
+                    Original Amount ($)
+                  </label>
+                  <input
+                    id="debt-original"
+                    type="number"
+                    min="0.01"
+                    step="0.01"
+                    className="input"
+                    placeholder="Optional"
+                    value={debtForm.originalAmount}
+                    onChange={(e) => setDebtForm({ ...debtForm, originalAmount: e.target.value })}
+                    disabled={creatingDebt}
+                  />
+                </div>
+              </div>
+
+              <div className="grid-3" style={{ gap: 12 }}>
+                <div className="form-group">
+                  <label className="form-label" htmlFor="debt-apr">
+                    APR (%)
+                  </label>
+                  <input
+                    id="debt-apr"
+                    type="number"
+                    min="0"
+                    max="100"
+                    step="0.01"
+                    className="input"
+                    placeholder="6.5"
+                    value={debtForm.apr}
+                    onChange={(e) => setDebtForm({ ...debtForm, apr: e.target.value })}
+                    disabled={creatingDebt}
+                  />
+                </div>
+
+                <div className="form-group">
+                  <label className="form-label" htmlFor="debt-min-payment">
+                    Min Payment ($)
+                  </label>
+                  <input
+                    id="debt-min-payment"
+                    type="number"
+                    min="0"
+                    step="0.01"
+                    className="input"
+                    placeholder="120"
+                    value={debtForm.minimumPayment}
+                    onChange={(e) => setDebtForm({ ...debtForm, minimumPayment: e.target.value })}
+                    disabled={creatingDebt}
+                  />
+                </div>
+
+                <div className="form-group">
+                  <label className="form-label" htmlFor="debt-due-date">
+                    Next Due Date
+                  </label>
+                  <input
+                    id="debt-due-date"
+                    type="date"
+                    className="input"
+                    value={debtForm.dueDate}
+                    onChange={(e) => setDebtForm({ ...debtForm, dueDate: e.target.value })}
+                    disabled={creatingDebt}
+                  />
+                </div>
+              </div>
+
+              <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8 }}>
+                <button
+                  type="button"
+                  className="btn btn-secondary"
+                  onClick={closeDebtModal}
+                  disabled={creatingDebt}
+                >
+                  Cancel
+                </button>
+                <button type="submit" className="btn btn-primary" disabled={creatingDebt}>
+                  {creatingDebt ? 'Saving Debt...' : 'Save Debt'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {paymentDebt && (
+        <div
+          className="modal-backdrop"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Log Debt Payment"
+        >
+          <div className="modal-card">
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+              <div>
+                <h2 className="card-title">Log Debt Payment</h2>
+                <p className="card-subtitle">
+                  {paymentDebt.name} • Remaining: {formatExactCurrency(paymentDebt.balance)}
+                </p>
+              </div>
+              <button
+                type="button"
+                className="btn btn-ghost btn-sm"
+                onClick={closePaymentModal}
+                disabled={recordingPayment}
+              >
+                Close
+              </button>
+            </div>
+
+            {paymentError && (
+              <div className="alert-banner alert-danger" role="alert" style={{ padding: 10 }}>
+                <AlertCircle size={16} aria-hidden="true" style={{ flexShrink: 0, marginTop: 2 }} />
+                <span style={{ fontSize: 13 }}>{paymentError}</span>
+              </div>
+            )}
+
+            <form
+              onSubmit={handleLogPayment}
+              noValidate
+              style={{ display: 'flex', flexDirection: 'column', gap: 12 }}
+            >
+              <div className="form-group">
+                <label className="form-label" htmlFor="debt-payment-amount">
+                  Payment Amount ($)
+                </label>
+                <input
+                  id="debt-payment-amount"
+                  type="number"
+                  min="0.01"
+                  step="0.01"
+                  className="input"
+                  placeholder="0.00"
+                  value={paymentAmount}
+                  onChange={(e) => setPaymentAmount(e.target.value)}
+                  disabled={recordingPayment}
+                  required
+                />
+              </div>
+
+              <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8 }}>
+                <button
+                  type="button"
+                  className="btn btn-secondary"
+                  onClick={closePaymentModal}
+                  disabled={recordingPayment}
+                >
+                  Cancel
+                </button>
+                <button type="submit" className="btn btn-primary" disabled={recordingPayment}>
+                  {recordingPayment ? 'Recording...' : 'Record Payment'}
                 </button>
               </div>
             </form>

@@ -17,6 +17,7 @@ import {
   calculateIncomeChangePct,
   calculateSubscriptionSummary,
   calculateTransactionSummary,
+  deriveCashflowFromTransactions,
 } from '../utils/finance';
 import { daysUntil, formatCurrency, formatDate, formatExactCurrency } from '../utils/formatters';
 
@@ -51,9 +52,15 @@ export default function DashboardPage() {
         planningApi.getOverview(),
       ]);
       if (!mountedRef.current) return;
-      setTransactions(txs || []);
+      const safeTxs = txs || [];
+      setTransactions(safeTxs);
       setSubscriptions(subs || []);
-      setCashflow(overview?.cashflow || []);
+      const serverCashflow = overview?.cashflow || [];
+      setCashflow(
+        serverCashflow.length > 0
+          ? serverCashflow
+          : deriveCashflowFromTransactions(safeTxs, 6)
+      );
     } catch (err) {
       if (mountedRef.current) {
         setLoadError(err?.message || 'Unable to load dashboard data. Please try again.');

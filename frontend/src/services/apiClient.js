@@ -2,6 +2,7 @@ import {
   buildMonthlyCashflow,
   calculateSubscriptionSummary,
   calculateTransactionSummary,
+  roundCurrency,
 } from '../utils/finance';
 import { formatExactCurrency } from '../utils/formatters';
 import {
@@ -96,6 +97,18 @@ async function request(path, options = {}) {
 
   if (!response.ok) {
     const errorPayload = await response.json().catch(() => ({}));
+    const isAuthRequest =
+      path.startsWith('/auth/login') || path.startsWith('/auth/register');
+
+    if (response.status === 401 && !isAuthRequest) {
+      if (typeof window !== 'undefined' && window.localStorage) {
+        window.localStorage.removeItem('finwise_token');
+        window.localStorage.removeItem('finwise_user');
+        window.dispatchEvent(new CustomEvent('finwise:unauthorized'));
+      }
+      throw new Error(errorPayload.message || 'Session expired. Please sign in again.');
+    }
+
     throw new Error(errorPayload.message || `Request failed (${response.status})`);
   }
 
@@ -445,6 +458,52 @@ export const planningApi = {
       method: 'POST',
       body: JSON.stringify({ amount: Number(amount) }),
     });
+  },
+
+  async createDebt(payload) {
+    if (USE_MOCKS) {
+      await delay(150);
+      const store = getMockStore();
+      const balance = roundCurrency(Number(payload.balance) || 0);
+      const originalAmount = roundCurrency(
+        Math.max(balance, Number(payload.originalAmount) || balance)
+      );
+      const created = {
+        id: `dbt_${Date.now()}`,
+        name: String(payload.name || '').trim(),
+        lender: String(payload.lender || '').trim(),
+        balance,
+        originalAmount,
+        apr: roundCurrency(Number(payload.apr) || 0),
+        minimumPayment: roundCurrency(Number(payload.minimumPayment) || 0),
+        dueDate: payload.dueDate || new Date().toISOString().slice(0, 10),
+      };
+      store.debts = [...store.debts, created];
+      saveMockStore(store);
+      return created;
+    }
+    return request('/debts', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+  },
+
+  async payDebt(id, amount) {
+    if (USE_MOCKS) {
+      await delay(140);
+      const store = getMockStore();
+      const payment = roundCurrency(Number(amount) || 0);
+      store.debts = store.debts.map((d) =>
+        d.id === id
+          ? { ...d, balance: roundCurrency(Math.max(0, d.balance - payment)) }
+          : d
+      );
+      saveMockStore(store);
+      return store.debts.find((d) => d.id === id);
+    }
+    throw new Error(
+      'Debt payment sync requires the /api/v1/debts/* backend payment contract to be confirmed.'
+    );
   },
 };
 

@@ -120,4 +120,49 @@ describe('Dashboard loading & error handling', () => {
     expect(screen.getByText(/No upcoming subscription renewals tracked yet\./i)).toBeInTheDocument();
     expect(screen.getByText(/No recent transactions recorded yet\./i)).toBeInTheDocument();
   });
+
+  it('derives 6-month cashflow totals from transactions when overview cashflow is empty', async () => {
+    vi.spyOn(transactionsApi, 'list').mockResolvedValue([
+      {
+        id: 'tx_nov',
+        date: '2026-11-15',
+        merchant: 'Nov Payroll',
+        category: 'Salary',
+        type: 'income',
+        amount: 5000,
+      },
+      {
+        id: 'tx_dec_inc',
+        date: '2026-12-01',
+        merchant: 'Dec Payroll',
+        category: 'Salary',
+        type: 'income',
+        amount: 5500,
+      },
+      {
+        id: 'tx_dec_exp',
+        date: '2026-12-05',
+        merchant: 'Rent',
+        category: 'Housing',
+        type: 'expense',
+        amount: 1600,
+      },
+    ]);
+    vi.spyOn(subscriptionsApi, 'list').mockResolvedValue([]);
+    vi.spyOn(planningApi, 'getOverview').mockResolvedValue({
+      cashflow: [],
+      budgets: [],
+      debts: [],
+      goals: [],
+    });
+
+    renderDashboardRoute();
+
+    await waitFor(() => {
+      expect(screen.getByText(/Monthly Income/i)).toBeInTheDocument();
+    });
+    expect(screen.getByText('Nov')).toBeInTheDocument();
+    expect(screen.getByText('Dec')).toBeInTheDocument();
+    expect(screen.getByText(/\+110%/i)).toBeInTheDocument();
+  });
 });

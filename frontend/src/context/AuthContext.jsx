@@ -1,4 +1,4 @@
-import { createContext, useContext, useMemo, useState } from 'react';
+import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import { authApi } from '../services/apiClient';
 
 const AuthContext = createContext(null);
@@ -37,12 +37,22 @@ export function AuthProvider({ children }) {
     return res.user;
   };
 
-  const logout = () => {
+  const logout = useCallback(() => {
     localStorage.removeItem(TOKEN_KEY);
     localStorage.removeItem(USER_KEY);
     setToken(null);
     setUser(null);
-  };
+  }, []);
+
+  useEffect(() => {
+    const handleUnauthorized = () => {
+      logout();
+    };
+    window.addEventListener('finwise:unauthorized', handleUnauthorized);
+    return () => {
+      window.removeEventListener('finwise:unauthorized', handleUnauthorized);
+    };
+  }, [logout]);
 
   const updateUser = (nextFields) => {
     setUser((prev) => {
@@ -62,7 +72,7 @@ export function AuthProvider({ children }) {
       logout,
       updateUser,
     }),
-    [token, user]
+    [token, user, logout]
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

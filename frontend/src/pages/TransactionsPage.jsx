@@ -26,6 +26,146 @@ function createEmptyForm() {
   };
 }
 
+export function parseCsvTransactions(text) {
+  const input = String(text || '');
+  const records = [];
+  let row = [];
+  let field = '';
+  let inQuotes = false;
+  let unclosedQuote = false;
+
+  for (let i = 0; i < input.length; i += 1) {
+    const ch = input[i];
+    const next = input[i + 1];
+
+    if (inQuotes) {
+      if (ch === '"' && next === '"') {
+        field += '"';
+        i += 1;
+      } else if (ch === '"') {
+        inQuotes = false;
+      } else {
+        field += ch;
+      }
+      continue;
+    }
+
+    if (ch === '"') {
+      if (field.trim() === '') {
+        field = '';
+        inQuotes = true;
+      } else {
+        field += ch;
+      }
+      continue;
+    }
+
+    if (ch === ',') {
+      row.push(field.trim());
+      field = '';
+      continue;
+    }
+
+    if (ch === '\r' || ch === '\n') {
+      if (ch === '\r' && next === '\n') {
+        i += 1;
+      }
+      row.push(field.trim());
+      if (row.some((cell) => cell !== '')) {
+        records.push(row);
+      }
+      row = [];
+      field = '';
+      continue;
+    }
+
+    field += ch;
+  }
+
+  if (inQuotes) {
+    unclosedQuote = true;
+  }
+  row.push(field.trim());
+  if (row.some((cell) => cell !== '')) {
+    records.push(row);
+  }
+
+  if (unclosedQuote && records.length <= 1) {
+    return { rows: [], skippedCount: 0, error: 'CSV contains an unclosed quotation mark.' };
+  }
+
+  if (records.length < 2) {
+    return {
+      rows: [],
+      skippedCount: 0,
+      error: 'CSV file must include a header row and at least one transaction row.',
+    };
+  }
+
+  const headerCells = records[0].map((h) => h.toLowerCase());
+  const knownHeaders = ['date', 'merchant', 'category', 'type', 'amount', 'notes'];
+  const hasNamedHeader = knownHeaders.some((col) => headerCells.includes(col));
+
+  const colIdx = hasNamedHeader
+    ? {
+        date: headerCells.indexOf('date'),
+        merchant: headerCells.indexOf('merchant'),
+        category: headerCells.indexOf('category'),
+        type: headerCells.indexOf('type'),
+        amount: headerCells.indexOf('amount'),
+        notes: headerCells.indexOf('notes'),
+      }
+    : { date: 0, merchant: 1, category: 2, type: 3, amount: 4, notes: 5 };
+
+  const rows = [];
+  let skippedCount = 0;
+
+  records.slice(1).forEach((cells, idx) => {
+    // If final row had an unclosed quote, skip it safely
+    if (unclosedQuote && idx === records.length - 2) {
+      skippedCount += 1;
+      return;
+    }
+    if (cells.length < 5) {
+      skippedCount += 1;
+      return;
+    }
+
+    const readCell = (index) => (index >= 0 && index < cells.length ? cells[index] : '');
+    const date = readCell(colIdx.date);
+    const merchant = readCell(colIdx.merchant);
+    const category = readCell(colIdx.category);
+    const rawType = readCell(colIdx.type).toLowerCase();
+    const rawAmount = readCell(colIdx.amount).replace(/[$,\s]/g, '');
+    const parsedAmount = Number(rawAmount);
+    const notes = readCell(colIdx.notes);
+
+    if (!merchant || !Number.isFinite(parsedAmount) || parsedAmount <= 0) {
+      skippedCount += 1;
+      return;
+    }
+
+    rows.push({
+      date: date || new Date().toISOString().slice(0, 10),
+      merchant,
+      category: category || 'Uncategorized',
+      type: rawType === 'income' ? 'income' : 'expense',
+      amount: parsedAmount,
+      notes,
+    });
+  });
+
+  if (rows.length === 0) {
+    return {
+      rows: [],
+      skippedCount,
+      error: 'No valid transaction rows found in the CSV file.',
+    };
+  }
+
+  return { rows, skippedCount, error: '' };
+}
+
 export default function TransactionsPage() {
   const [transactions, setTransactions] = useState([]);
   const [loadingList, setLoadingList] = useState(true);
@@ -185,26 +325,24 @@ export default function TransactionsPage() {
 
     try {
       const text = await file.text();
-      const lines = text
-        .split(/\r?\n/)
-        .map((l) => l.trim())
-        .filter(Boolean);
+      const { rows, skippedCount, error } = parseCsvTransactions(text);
 
-      if (lines.length < 2) {
-        setActionError('CSV file must include a header row and at least one transaction row.');
+      if (error) {
+        setActionError(error);
         return;
       }
-
-      const rows = lines.slice(1).map((line) => {
-        const [date, merchant, category, type, amount, notes] = line.split(',');
-        return { date, merchant, category, type, amount, notes };
-      });
 
       const result = await transactionsApi.importCsv(rows);
       if (!mountedRef.current) return;
       if (result?.items) {
         setTransactions((prev) => [...result.items, ...prev]);
-        setImportNotice(`Imported ${result.items.length} transactions from ${file.name}.`);
+        const skippedSuffix =
+          skippedCount > 0
+            ? ` (${skippedCount} malformed ${skippedCount === 1 ? 'row' : 'rows'} skipped)`
+            : '';
+        setImportNotice(
+          `Imported ${result.items.length} transactions from ${file.name}${skippedSuffix}.`
+        );
       }
     } catch (err) {
       if (mountedRef.current) {

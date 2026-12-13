@@ -217,4 +217,113 @@ describe('Planning page loading & error handling', () => {
       expect(screen.getByText(/\$10,950 \/ \$15,000/i)).toBeInTheDocument();
     });
   });
+
+  it('creates a new goal with validation, success feedback, and duplicate-submit protection', async () => {
+    const user = userEvent.setup();
+    let resolveGoal;
+    const createGoalSpy = vi
+      .spyOn(planningApi, 'createGoal')
+      .mockImplementationOnce(
+        (payload) =>
+          new Promise((resolve) => {
+            resolveGoal = () =>
+              resolve({
+                id: 'gol_new',
+                ...payload,
+              });
+          })
+      );
+
+    renderPlanningRoute();
+
+    await waitFor(() => {
+      expect(screen.getByText('6-Month Emergency Fund')).toBeInTheDocument();
+    });
+
+    await user.click(screen.getByRole('button', { name: /New Goal/i }));
+    await user.click(screen.getByRole('button', { name: /Save Goal/i }));
+    expect(screen.getByText(/Goal name must be at least 2 characters\./i)).toBeInTheDocument();
+
+    await user.type(screen.getByLabelText(/Goal Name/i), 'New Laptop');
+    await user.type(screen.getByLabelText(/Target Amount \(\$\)/i), '2000');
+    await user.type(screen.getByLabelText(/Current Saved \(\$\)/i), '500');
+    await user.type(screen.getByLabelText(/Target Date/i), '2027-08-01');
+    await user.click(screen.getByRole('button', { name: /Save Goal/i }));
+
+    const savingBtn = screen.getByRole('button', { name: /Saving Goal\.\.\./i });
+    expect(savingBtn).toBeDisabled();
+    await user.click(savingBtn);
+    expect(createGoalSpy).toHaveBeenCalledTimes(1);
+
+    resolveGoal();
+
+    await waitFor(() => {
+      expect(screen.getByText('New Laptop')).toBeInTheDocument();
+    });
+    expect(screen.getByText(/Goal "New Laptop" created\./i)).toBeInTheDocument();
+  });
+
+  it('adds a new debt and logs a debt payment in Mock Mode', async () => {
+    const user = userEvent.setup();
+    let resolveDebt;
+    const createDebtSpy = vi
+      .spyOn(planningApi, 'createDebt')
+      .mockImplementationOnce(
+        (payload) =>
+          new Promise((resolve) => {
+            resolveDebt = () =>
+              resolve({
+                id: 'dbt_new',
+                ...payload,
+              });
+          })
+      );
+
+    renderPlanningRoute();
+
+    await waitFor(() => {
+      expect(screen.getAllByText('Sapphire Rewards Card').length).toBeGreaterThan(0);
+    });
+
+    // Add a new debt
+    await user.click(screen.getByRole('button', { name: /New Debt/i }));
+    await user.click(screen.getByRole('button', { name: /Save Debt/i }));
+    expect(screen.getByText(/Debt name must be at least 2 characters\./i)).toBeInTheDocument();
+
+    await user.type(screen.getByLabelText(/Debt Name/i), 'Auto Loan');
+    await user.type(screen.getByLabelText(/Lender/i), 'Ally Bank');
+    await user.type(screen.getByLabelText(/Current Balance \(\$\)/i), '3500');
+    await user.type(screen.getByLabelText(/APR \(%\)/i), '6.5');
+    await user.type(screen.getByLabelText(/Min Payment \(\$\)/i), '120');
+    await user.click(screen.getByRole('button', { name: /Save Debt/i }));
+
+    const savingDebtBtn = screen.getByRole('button', { name: /Saving Debt\.\.\./i });
+    expect(savingDebtBtn).toBeDisabled();
+    await user.click(savingDebtBtn);
+    expect(createDebtSpy).toHaveBeenCalledTimes(1);
+
+    resolveDebt();
+
+    await waitFor(() => {
+      expect(screen.getByText('Auto Loan')).toBeInTheDocument();
+    });
+    expect(screen.getByText(/Debt "Auto Loan" added\./i)).toBeInTheDocument();
+
+    // Log a payment on Sapphire Rewards Card ($1,480 -> $1,000)
+    await user.click(screen.getByRole('button', { name: /Log payment for Sapphire Rewards Card/i }));
+    const payInput = screen.getByLabelText(/Payment Amount \(\$\)/i);
+    await user.clear(payInput);
+    await user.type(payInput, '2000');
+    await user.click(screen.getByRole('button', { name: /Record Payment/i }));
+    expect(screen.getByText(/Payment cannot exceed the remaining balance/i)).toBeInTheDocument();
+
+    await user.clear(payInput);
+    await user.type(payInput, '480');
+    await user.click(screen.getByRole('button', { name: /Record Payment/i }));
+
+    await waitFor(() => {
+      expect(screen.getByText(/Logged \$480\.00 payment toward "Sapphire Rewards Card"\./i)).toBeInTheDocument();
+    });
+    expect(screen.getByText(/Remaining: \$1,000/i)).toBeInTheDocument();
+  });
 });
