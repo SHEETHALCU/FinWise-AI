@@ -13,8 +13,8 @@ mongosh "mongodb://localhost:27017/finwise" database/seeds/seed-finwise.mongodb.
 
 | File | Purpose |
 |------|---------|
-| [sample-data.json](./sample-data.json) | Human-readable examples |
-| [seed-finwise.mongodb.js](./seed-finwise.mongodb.js) | Inserts demo user + all collection types |
+| [sample-data.json](./sample-data.json) | **Reference fixture only** — not importable as-is (no Decimal128/ObjectIds). Use for reviews and copy-paste field names. |
+| [seed-finwise.mongodb.js](./seed-finwise.mongodb.js) | **Importable** dev seed via `mongosh` — Decimal128 money, full v2 schema |
 
 Demo login email: `demo@finwise.local` (password hash is a placeholder until Spring Security BCrypt in the backend).
 

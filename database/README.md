@@ -13,8 +13,9 @@
 | 2 | [docs/DATA-MODEL.md](./docs/DATA-MODEL.md) — **ER diagram + collections** (share with backend) |
 | 3 | [docs/TEAM-WORKFLOW.md](./docs/TEAM-WORKFLOW.md) |
 | 4 | [docs/INTEGRATION-SMOKE-TEST.md](./docs/INTEGRATION-SMOKE-TEST.md) |
-| 5 | [docs/BACKEND-INTEGRATION.md](./docs/BACKEND-INTEGRATION.md) — MongoDB ↔ AI engine |
-| 6 | [docs/SPRING-DATA-MONGODB.md](./docs/SPRING-DATA-MONGODB.md) — `@Document` guide for Member 2 |
+| 5 | [docs/INTEGRATION-CONTRACTS.md](./docs/INTEGRATION-CONTRACTS.md) — **frontend + AI field mappings (v2)** |
+| 6 | [docs/BACKEND-INTEGRATION.md](./docs/BACKEND-INTEGRATION.md) — pointer to contracts |
+| 7 | [docs/SPRING-DATA-MONGODB.md](./docs/SPRING-DATA-MONGODB.md) — Decimal128, ObjectId, `_class`, indexes |
 
 ## Project docs (repo root)
 
@@ -40,7 +41,8 @@ database/
 
 ## Deliverable checklist
 
-- [x] ER diagram + collections (`docs/DATA-MODEL.md`)
+- [x] Eight collection schemas v2 (`docs/DATA-MODEL.md`)
+- [x] Integration contracts v2 (`docs/INTEGRATION-CONTRACTS.md`)
 - [x] Index script (`indexes/create-indexes.mongodb.js`)
 - [x] Sample seeds (`seeds/sample-data.json`, `seeds/seed-finwise.mongodb.js`)
 - [x] `MONGODB_URI` in root `.env.example` (on `main`)
@@ -50,3 +52,5 @@ database/
 - [ ] Smoke test with live backend (Phase 7)
 
 Member 2 implements **Spring Data MongoDB** in `backend/` from `docs/DATA-MODEL.md` + `docs/SPRING-DATA-MONGODB.md`.
+
+**Note:** `backend/README.md` is owned by the backend team. This branch links to `database/docs/*` only — avoid conflicting edits in `backend/` when merging PR #5.

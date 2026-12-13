@@ -1,110 +1,138 @@
 # Spring Data MongoDB – implementation guide (Member 2)
 
-Aligns with [backend/README.md](../../backend/README.md): **Java 21**, **Spring Boot 4.2**, **Spring Data MongoDB**, **`MONGODB_URI`**.
-
-**Single source of truth for fields:** [DATA-MODEL.md](./DATA-MODEL.md) (v1.1 — money, dates, indexes).
+Aligns with **Spring Boot 4.2.0** and [DATA-MODEL.md](./DATA-MODEL.md) **v2.0**.
 
 ---
 
-## Connection
-
-Spring Boot **4.2.0** (`application.yml`):
+## Connection (`application.yml`)
 
 ```yaml
 spring:
+  application:
+    name: finwise-backend
   mongodb:
-    uri: ${MONGODB_URI}
+    uri: ${MONGODB_URI:mongodb://localhost:27017/finwise}
+  data:
+    mongodb:
+      representation:
+        big-decimal: decimal128
 ```
 
-From [.env.example](../../.env.example): `mongodb://localhost:27017/finwise`
+- **URI:** use `spring.mongodb.uri` in Spring Boot 4.x (`spring.data.mongodb.uri` is deprecated but still works).
+- **BigDecimal:** set `spring.data.mongodb.representation.big-decimal: decimal128` explicitly. The default is `unspecified` — do **not** assume Decimal128 without this property (Spring Data MongoDB’s default representation has changed across versions).
+
+### Additional mapping safety
+
+On money fields you may also use:
+
+```java
+@Field(targetType = FieldType.DECIMAL128)
+private BigDecimal amount;
+```
+
+Use **one** strategy: global `representation.big-decimal` **plus** field annotation only if you need overrides.
+
+**Do not** persist money as `double`/`Double`.
 
 ---
 
-## Money mapping (confirmed)
+## ObjectId and REST DTOs
 
-| MongoDB BSON | Java |
-|--------------|------|
-| `Decimal128` | `java.math.BigDecimal` |
+| Layer | Type |
+|-------|------|
+| `@Document` / repository | `org.bson.types.ObjectId` for `_id`, `userId`, `sessionId`, refs |
+| JSON API | **String** (hex) for `id`; omit `userId` on responses |
 
-**Money fields** (all `BigDecimal`, scale 2 at API boundary):
-
-- `TransactionDocument.amount`
-- `SubscriptionDocument.amount`
-- `BudgetDocument.limitAmount`
-- `DebtDocument.principal`, `balance`
-- `FinancialGoalDocument.targetAmount`, `currentAmount`
-- `DebtDocument.interestRate` (percent, not currency — still `BigDecimal`)
-
-**Non-money decimals:**
-
-- `SubscriptionDocument.confidence` → `Double` (0–1)
-
-Example entity fragment:
+Example:
 
 ```java
-import java.math.BigDecimal;
-import java.time.Instant;
-import java.time.LocalDate;
-import org.bson.types.ObjectId;
-import org.springframework.data.annotation.Id;
-import org.springframework.data.mongodb.core.mapping.Document;
-
-@Document(collection = "transactions")
-public class TransactionDocument {
-  @Id private ObjectId id;
-  private ObjectId userId;
-  private BigDecimal amount;
-  private String type;
-  private String category;
-  private String description;
-  private LocalDate date;
-  private Instant createdAt;
-  private Instant updatedAt;
+public record TransactionResponse(
+    String id,
+    String merchant,
+    String notes,
+    String category,
+    String type,
+    BigDecimal amount,
+    LocalDate date
+) {
+  static TransactionResponse from(TransactionDocument doc) {
+    return new TransactionResponse(
+        doc.getId().toHexString(),
+        doc.getMerchant(),
+        doc.getNotes(),
+        doc.getCategory(),
+        doc.getType(),
+        doc.getAmount().setScale(2, RoundingMode.HALF_UP),
+        doc.getDate()
+    );
+  }
 }
 ```
 
-Spring Data MongoDB converts `BigDecimal` ↔ `Decimal128` without `@Field` in typical setups.
+Parse path params: `new ObjectId(idHex)` with validation; return 400 on invalid hex.
 
 ---
 
-## Date & time mapping (confirmed)
+## Date and time (Jackson / Spring Boot 4.2)
 
-| Semantics | Java | Example fields |
-|-----------|------|----------------|
-| UTC instant | `java.time.Instant` | `createdAt`, `updatedAt`; `AssistantMessageDocument.createdAt` |
-| Calendar date only | `java.time.LocalDate` | `TransactionDocument.date`, `nextRenewal`, `dueDate`, `deadline` |
-
-**JSON API:**
-
-- `Instant` → ISO-8601 with timezone (`...Z`)
-- `LocalDate` → `YYYY-MM-DD`
-
-Configure Jackson JavaTimeModule as usual for Spring Boot 4.
+- **Do not** document or configure legacy `JavaTimeModule` manually — Spring Boot **4.2** configures JSR-310 (Jackson 3) automatically.
+- Use **`Instant`** and **`LocalDate`** on `@Document` fields per DATA-MODEL.
+- API JSON: `Instant` → ISO-8601 UTC; `LocalDate` → `yyyy-MM-dd`.
 
 ---
 
-## `assistant_messages` index & queries
+## `_class` field and index management
 
-Index (created by [create-indexes.mongodb.js](../indexes/create-indexes.mongodb.js)):
+### `_class` metadata
 
-```text
-{ userId: 1, sessionId: 1, createdAt: 1 }
-```
+Spring Data MongoDB may write a `_class` field by default. For FinWise (fixed collection schemas):
 
-**Repository query pattern** (always include `userId` from security context):
+**Recommended:** disable type discrimination:
 
 ```java
-findByUserIdAndSessionIdOrderByCreatedAtAsc(ObjectId userId, ObjectId sessionId);
+@Configuration
+public class MongoConvertersConfig {
+
+  @Bean
+  public MongoCustomConversions mongoCustomConversions() {
+    return MongoCustomConversions.create(null);
+  }
+
+  @Bean
+  public MappingMongoConverter mappingMongoConverter(
+      MongoDatabaseFactory factory,
+      MongoMappingContext context,
+      MongoCustomConversions conversions) {
+    DbRefResolver dbRefResolver = new DefaultDbRefResolver(factory);
+    MappingMongoConverter converter = new MappingMongoConverter(dbRefResolver, context);
+    converter.setCustomConversions(conversions);
+    converter.setTypeMapper(new DefaultMongoTypeMapper(null));
+    converter.afterPropertiesSet();
+    return converter;
+  }
+}
 ```
 
-Do not expose message listing without matching both `userId` and `sessionId`.
+(Adjust bean wiring to match your Spring Boot 4 auto-config; goal is **`DefaultMongoTypeMapper(null)`**.)
+
+### Indexes
+
+| Environment | Strategy |
+|-------------|----------|
+| **Dev / Member 4** | Run [create-indexes.mongodb.js](../indexes/create-indexes.mongodb.js) |
+| **CI / prod** | Same script in deploy pipeline **or** `@Indexed` on entities |
+| **Production** | Prefer **`spring.mongodb.auto-index-creation: false`** and managed scripts |
+
+Keep Java `@CompoundIndex` definitions in sync with `database/indexes/` when you add them.
 
 ---
 
-## `@Document` ↔ collection mapping
+## Entity ↔ collection map
 
-| Java class (suggested) | Collection |
-|------------------------|------------|
+See DATA-MODEL v2 for all fields. Suggested classes:
+
+| Class | Collection |
+|-------|------------|
 | `UserDocument` | `users` |
 | `TransactionDocument` | `transactions` |
 | `SubscriptionDocument` | `subscriptions` |
@@ -114,18 +142,14 @@ Do not expose message listing without matching both `userId` and `sessionId`.
 | `AssistantSessionDocument` | `assistant_sessions` |
 | `AssistantMessageDocument` | `assistant_messages` |
 
+Embed `UserPreferences` inside `UserDocument` for `preferences.*`.
+
 ---
 
-## Frontend DTO aliases
+## Integration
 
-Map in controllers; **do not** rename BSON fields:
-
-| Stored field | Frontend alias |
-|--------------|----------------|
-| `limitAmount` | `limit` |
-| `title` | `name` |
-| `deadline` | `targetDate` |
-| `interestRate` | `apr` |
+- Frontend/API field aliases: [INTEGRATION-CONTRACTS.md](./INTEGRATION-CONTRACTS.md)
+- AI mappings: same document §3
 
 ---
 
@@ -135,16 +159,3 @@ Map in controllers; **do not** rename BSON fields:
 mongosh "mongodb://localhost:27017/finwise" database/indexes/create-indexes.mongodb.js
 mongosh "mongodb://localhost:27017/finwise" database/seeds/seed-finwise.mongodb.js
 ```
-
-Re-run index script after v1.1 to replace old `assistant_messages` index if it exists:
-
-```javascript
-db.assistant_messages.dropIndex("assistant_messages_sessionId_createdAt")
-```
-
----
-
-## References
-
-- [DATA-MODEL.md](./DATA-MODEL.md)
-- [BACKEND-INTEGRATION.md](./BACKEND-INTEGRATION.md)
