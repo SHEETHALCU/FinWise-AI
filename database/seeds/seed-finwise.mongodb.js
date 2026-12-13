@@ -1,11 +1,11 @@
-// FinWise AI – dev seed (DATA-MODEL v2.0, Decimal128 money)
+// FinWise AI – dev seed (DATA-MODEL v2.1, Decimal128 money)
 // Run AFTER indexes:
 //   mongosh "mongodb://localhost:27017/finwise" database/seeds/seed-finwise.mongodb.js
 //
 // Re-run safe: removes prior demo@finwise.local user tree only.
 
 const finwise = db.getSiblingDB("finwise");
-const DEMO_EMAIL = "demo@finwise.local";
+const DEMO_EMAIL = "demo@finwise.local"; // already normalized (lowercase)
 const now = new Date();
 const money = (value) => NumberDecimal(value);
 
@@ -35,8 +35,9 @@ const userResult = finwise.users.insertOne({
   email: DEMO_EMAIL,
   passwordHash: "REPLACE_WITH_BCRYPT_FROM_BACKEND",
   name: "Demo User",
+  role: "user",
+  plan: "Personal Plan",
   monthlyIncomeTarget: money("5200.00"),
-  role: "Personal Plan",
   preferences: {
     currency: "USD",
     renewalAlerts: true,
@@ -85,7 +86,7 @@ finwise.transactions.insertOne({
   updatedAt: now,
 });
 
-finwise.subscriptions.insertOne({
+const streamflix = finwise.subscriptions.insertOne({
   userId,
   name: "StreamFlix",
   category: "streaming",
@@ -111,6 +112,7 @@ finwise.subscriptions.insertOne({
   nextRenewalDate: new Date("2026-01-05T00:00:00.000Z"),
   status: "duplicate",
   duplicateOf: "StreamFlix",
+  duplicateOfId: streamflix.insertedId,
   confidence: 0.75,
   lastUsedDaysAgo: 45,
   aiInsight: "Overlapping streaming plans; consider cancelling one.",
@@ -118,11 +120,12 @@ finwise.subscriptions.insertOne({
   updatedAt: now,
 });
 
+// spent for 2025-12 subscriptions = Dec expense only (9.99); income excluded; Nov is another period
 finwise.budgets.insertOne({
   userId,
   category: "subscriptions",
   limitAmount: money("50.00"),
-  spent: money("22.98"),
+  spent: money("9.99"),
   periodKey: "2025-12",
   period: "December 2025",
   createdAt: now,
@@ -180,9 +183,10 @@ finwise.assistant_messages.insertMany([
   },
 ]);
 
-print("FinWise seed (v2.0) complete for " + DEMO_EMAIL);
+print("FinWise seed (v2.1) complete for " + DEMO_EMAIL);
 printjson({
   database: "finwise",
   userId: userId,
+  sessionId: sessionResult.insertedId,
   collections: finwise.getCollectionNames(),
 });

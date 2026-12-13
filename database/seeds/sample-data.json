@@ -1,12 +1,13 @@
 {
-  "_fixture_status": "REFERENCE_ONLY — not directly importable into MongoDB. Use seed-finwise.mongodb.js for Compass/mongosh inserts (Decimal128, ObjectIds, indexes).",
-  "_schema_version": "DATA-MODEL v2.0",
+  "_fixture_status": "REFERENCE_ONLY — not directly importable into MongoDB. Use seed-finwise.mongodb.js for Decimal128, ObjectIds, and indexes.",
+  "_schema_version": "DATA-MODEL v2.1",
   "users": [
     {
       "email": "demo@finwise.local",
       "name": "Demo User",
+      "role": "user",
+      "plan": "Personal Plan",
       "monthlyIncomeTarget": "5200.00",
-      "role": "Personal Plan",
       "preferences": {
         "currency": "USD",
         "renewalAlerts": true,
@@ -24,7 +25,7 @@
       "type": "expense",
       "amount": "9.99",
       "category": "subscriptions",
-      "date": "2025-11-01"
+      "date": "2025-12-01"
     },
     {
       "merchant": "Employer Payroll",
@@ -44,6 +45,15 @@
       "status": "active",
       "nextRenewalDate": "2026-01-01",
       "lastChargedDate": "2025-12-01"
+    },
+    {
+      "name": "StreamPlus",
+      "category": "streaming",
+      "amount": "12.99",
+      "billingCycle": "monthly",
+      "status": "duplicate",
+      "duplicateOf": "StreamFlix",
+      "duplicateOfId": "<ObjectId of StreamFlix subscription>"
     }
   ],
   "budgets": [
@@ -52,7 +62,8 @@
       "limitAmount": "50.00",
       "spent": "9.99",
       "periodKey": "2025-12",
-      "period": "December 2025"
+      "period": "December 2025",
+      "_spent_rule": "SUM expense amounts for category+periodKey only; income excluded"
     }
   ],
   "debts": [
@@ -75,13 +86,19 @@
       "deadline": "2026-12-31"
     }
   ],
+  "assistant_sessions": [
+    {
+      "title": "Welcome chat"
+    }
+  ],
   "assistant_messages": [
     {
       "role": "assistant",
       "content": "Example assistant reply.",
       "highlights": ["Example highlight"],
-      "usedLlm": true
+      "usedLlm": true,
+      "sessionId": "<ObjectId of assistant_sessions doc>"
     }
   ],
-  "note_for_team": "Monetary strings here are documentation shorthand; persisted BSON must use Decimal128 via the seed script or Spring with representation.big-decimal: decimal128."
+  "note_for_team": "Monetary strings here are documentation shorthand; BSON must use Decimal128 via seed script or Spring representation.big-decimal: decimal128."
 }

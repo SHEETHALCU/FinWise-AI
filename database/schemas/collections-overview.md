@@ -1,6 +1,6 @@
 # Collection quick reference
 
-Full specification: [../docs/DATA-MODEL.md](../docs/DATA-MODEL.md)
+Full specification (v2.1): [../docs/DATA-MODEL.md](../docs/DATA-MODEL.md)
 
 | Collection | Purpose |
 |------------|---------|

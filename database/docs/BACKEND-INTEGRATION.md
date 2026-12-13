@@ -1,12 +1,15 @@
 # Backend integration – MongoDB and AI engine
 
-Canonical mappings live in **[INTEGRATION-CONTRACTS.md](./INTEGRATION-CONTRACTS.md)** (v2.0).
+Canonical contracts: **[INTEGRATION-CONTRACTS.md](./INTEGRATION-CONTRACTS.md)** (v2.1)  
+Schema + behaviors: **[DATA-MODEL.md](./DATA-MODEL.md)** (v2.1)  
+Spring notes: **[SPRING-DATA-MONGODB.md](./SPRING-DATA-MONGODB.md)**
 
-Quick summary:
+Must-implement behaviors before coding entities:
 
-- **Frontend** talks only to **Spring Boot** `/api/v1/*`.
-- **Backend** maps MongoDB ↔ JSON DTOs ↔ **AI Engine** `/v1/*` and `/api/v1/*` (internal).
-- Money: **Decimal128** / **BigDecimal**, `HALF_UP` scale 2 at boundaries.
-- Assistant: backend builds full `AssistantChatRequest` before calling AI.
-
-Implementation: [SPRING-DATA-MONGODB.md](./SPRING-DATA-MONGODB.md) · Schema: [DATA-MODEL.md](./DATA-MODEL.md).
+1. Assistant session 1→N messages + create-on-send / explicit create
+2. Budget `spent` recompute from expense transactions (no double-count; no subscription refresh side effects)
+3. Email trim + lowercase + unique index
+4. Financial dates as LocalDate @ UTC midnight; `periodKey` from LocalDate
+5. All money as Decimal128
+6. Field maps match `ai-engine/app/schemas.py`
+7. `users.role` (auth) ≠ `users.plan` (tier); subscription status/cycle enums; ObjectId refs vs `duplicateOf` name string

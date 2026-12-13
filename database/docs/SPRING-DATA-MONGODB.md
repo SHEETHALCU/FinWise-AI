@@ -1,6 +1,8 @@
 # Spring Data MongoDB – implementation guide (Member 2)
 
-Aligns with **Spring Boot 4.2.0** and [DATA-MODEL.md](./DATA-MODEL.md) **v2.0**.
+Aligns with **Spring Boot 4.2.0** and [DATA-MODEL.md](./DATA-MODEL.md) **v2.1**.
+
+Implement behavioral contracts from DATA-MODEL (email normalize, budget spent recompute, assistant session lifecycle) in services — not only in `@Document` fields.
 
 ---
 
@@ -18,21 +20,29 @@ spring:
         big-decimal: decimal128
 ```
 
-- **URI:** use `spring.mongodb.uri` in Spring Boot 4.x (`spring.data.mongodb.uri` is deprecated but still works).
-- **BigDecimal:** set `spring.data.mongodb.representation.big-decimal: decimal128` explicitly. The default is `unspecified` — do **not** assume Decimal128 without this property (Spring Data MongoDB’s default representation has changed across versions).
+- **URI:** `spring.mongodb.uri` (Boot 4.x).
+- **BigDecimal:** `spring.data.mongodb.representation.big-decimal: decimal128` is **required**. Default `unspecified` is not acceptable for FinWise money fields.
 
-### Additional mapping safety
-
-On money fields you may also use:
+Optional per-field:
 
 ```java
 @Field(targetType = FieldType.DECIMAL128)
 private BigDecimal amount;
 ```
 
-Use **one** strategy: global `representation.big-decimal` **plus** field annotation only if you need overrides.
-
 **Do not** persist money as `double`/`Double`.
+
+---
+
+## Email normalization
+
+On register / email change:
+
+```java
+String normalized = email.trim().toLowerCase(Locale.ROOT);
+```
+
+Persist `normalized` only. Unique index on `email` enforces uniqueness. Map duplicate key → HTTP 409.
 
 ---
 
@@ -40,100 +50,59 @@ Use **one** strategy: global `representation.big-decimal` **plus** field annotat
 
 | Layer | Type |
 |-------|------|
-| `@Document` / repository | `org.bson.types.ObjectId` for `_id`, `userId`, `sessionId`, refs |
-| JSON API | **String** (hex) for `id`; omit `userId` on responses |
+| `@Document` | `ObjectId` for `_id`, `userId`, `sessionId`, `sourceTransactionIds`, `duplicateOfId` |
+| JSON API | hex **String** |
 
-Example:
+Parse path/body ids with validation; invalid hex → 400.
 
-```java
-public record TransactionResponse(
-    String id,
-    String merchant,
-    String notes,
-    String category,
-    String type,
-    BigDecimal amount,
-    LocalDate date
-) {
-  static TransactionResponse from(TransactionDocument doc) {
-    return new TransactionResponse(
-        doc.getId().toHexString(),
-        doc.getMerchant(),
-        doc.getNotes(),
-        doc.getCategory(),
-        doc.getType(),
-        doc.getAmount().setScale(2, RoundingMode.HALF_UP),
-        doc.getDate()
-    );
-  }
-}
+---
+
+## Dates / timezones
+
+- Financial fields: **`LocalDate`** ↔ BSON Date at UTC midnight.
+- Audit fields: **`Instant`** (UTC).
+- No manual `JavaTimeModule` — Boot 4.2 / Jackson 3 auto-configures JSR-310.
+- `periodKey` = `String.format("%04d-%02d", date.getYear(), date.getMonthValue())` from **LocalDate**, never from zoned Instant.
+
+---
+
+## Budget `spent` service rule
+
+After any transaction write that can affect budgets, recompute:
+
+```text
+spent = sum(expense.amount) where category + periodKey match
 ```
 
-Parse path params: `new ObjectId(idHex)` with validation; return 400 on invalid hex.
+Use aggregation or repository sum; write Decimal128 result back to `budgets.spent`. Recompute old and new keys on category/date changes. See DATA-MODEL §B.
 
 ---
 
-## Date and time (Jackson / Spring Boot 4.2)
+## Assistant session service rule
 
-- **Do not** document or configure legacy `JavaTimeModule` manually — Spring Boot **4.2** configures JSR-310 (Jackson 3) automatically.
-- Use **`Instant`** and **`LocalDate`** on `@Document` fields per DATA-MODEL.
-- API JSON: `Instant` → ISO-8601 UTC; `LocalDate` → `yyyy-MM-dd`.
-
----
-
-## `_class` field and index management
-
-### `_class` metadata
-
-Spring Data MongoDB may write a `_class` field by default. For FinWise (fixed collection schemas):
-
-**Recommended:** disable type discrimination:
-
-```java
-@Configuration
-public class MongoConvertersConfig {
-
-  @Bean
-  public MongoCustomConversions mongoCustomConversions() {
-    return MongoCustomConversions.create(null);
-  }
-
-  @Bean
-  public MappingMongoConverter mappingMongoConverter(
-      MongoDatabaseFactory factory,
-      MongoMappingContext context,
-      MongoCustomConversions conversions) {
-    DbRefResolver dbRefResolver = new DefaultDbRefResolver(factory);
-    MappingMongoConverter converter = new MappingMongoConverter(dbRefResolver, context);
-    converter.setCustomConversions(conversions);
-    converter.setTypeMapper(new DefaultMongoTypeMapper(null));
-    converter.afterPropertiesSet();
-    return converter;
-  }
-}
-```
-
-(Adjust bean wiring to match your Spring Boot 4 auto-config; goal is **`DefaultMongoTypeMapper(null)`**.)
-
-### Indexes
-
-| Environment | Strategy |
-|-------------|----------|
-| **Dev / Member 4** | Run [create-indexes.mongodb.js](../indexes/create-indexes.mongodb.js) |
-| **CI / prod** | Same script in deploy pipeline **or** `@Indexed` on entities |
-| **Production** | Prefer **`spring.mongodb.auto-index-creation: false`** and managed scripts |
-
-Keep Java `@CompoundIndex` definitions in sync with `database/indexes/` when you add them.
+- Messages always reference `sessionId`.
+- Missing `sessionId` on send → latest session or create.
+- Update session `updatedAt` after each message pair.
+- See DATA-MODEL §A.
 
 ---
 
-## Entity ↔ collection map
+## `_class` and indexes
 
-See DATA-MODEL v2 for all fields. Suggested classes:
+Disable `_class` via `DefaultMongoTypeMapper(null)` (see prior snippet / Boot 4 wiring).
+
+| Env | Indexes |
+|-----|---------|
+| Dev | [create-indexes.mongodb.js](../indexes/create-indexes.mongodb.js) |
+| Prod | same script; `auto-index-creation: false` |
+
+---
+
+## Entity map
 
 | Class | Collection |
 |-------|------------|
-| `UserDocument` | `users` |
+| `UserDocument` | `users` (`role`, `plan`, `preferences`) |
 | `TransactionDocument` | `transactions` |
 | `SubscriptionDocument` | `subscriptions` |
 | `BudgetDocument` | `budgets` |
@@ -142,18 +111,11 @@ See DATA-MODEL v2 for all fields. Suggested classes:
 | `AssistantSessionDocument` | `assistant_sessions` |
 | `AssistantMessageDocument` | `assistant_messages` |
 
-Embed `UserPreferences` inside `UserDocument` for `preferences.*`.
-
 ---
 
 ## Integration
 
-- Frontend/API field aliases: [INTEGRATION-CONTRACTS.md](./INTEGRATION-CONTRACTS.md)
-- AI mappings: same document §3
-
----
-
-## Dev database
+[INTEGRATION-CONTRACTS.md](./INTEGRATION-CONTRACTS.md)
 
 ```powershell
 mongosh "mongodb://localhost:27017/finwise" database/indexes/create-indexes.mongodb.js

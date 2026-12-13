@@ -1,9 +1,11 @@
-# Integration contracts (final)
+# Integration contracts (v2.1)
 
-Maps **MongoDB canonical fields** (DATA-MODEL v2) to:
+Maps **MongoDB canonical fields** ([DATA-MODEL.md](./DATA-MODEL.md) v2.1) to:
 
-- **React frontend** (`frontend/src/services/apiClient.js`, `mockData.js`) via **public backend** `/api/v1/*`
-- **Python AI Engine** (`ai-engine/app/schemas.py`) via **backend-only** HTTP calls (never from the browser)
+- **React frontend** via **public backend** `/api/v1/*`
+- **Python AI Engine** (`ai-engine/app/schemas.py`) via **backend-only** HTTP (never from the browser)
+
+Behavioral rules (sessions, budget `spent`, email, dates) live in DATA-MODEL §Behavioral contracts — backend must implement them.
 
 ---
 
@@ -17,269 +19,218 @@ Maps **MongoDB canonical fields** (DATA-MODEL v2) to:
 
 Base URLs: `VITE_API_BASE_URL` (frontend) · `AI_ENGINE_BASE_URL` (backend).
 
+### Public backend vs AI Engine (do not confuse)
+
+| Surface | Prefix | Caller |
+|---------|--------|--------|
+| Public REST | `/api/v1/*` on **Spring Boot** | Browser / React |
+| AI Engine | `/v1/*` (and optional `/api/v1/*` aliases **on the AI service**) | Spring Boot only |
+
 ---
 
-## 1. REST DTO conventions (all resources)
+## 1. REST DTO conventions
 
 | Rule | Backend |
 |------|---------|
-| Document `_id` | Expose as JSON string `id` |
-| `userId` | Omit on responses; set from JWT on writes; never trust client `userId` on create |
-| Money in JSON | Number or string with 2 decimals (Jackson `BigDecimal` serialization); persist as **Decimal128** |
-| Calendar dates in JSON | `YYYY-MM-DD` |
-| Instants in JSON | ISO-8601 UTC `...Z` |
+| Document `_id` | JSON string `id` (hex) |
+| ObjectId refs | Hex strings in JSON; ObjectId in MongoDB |
+| `userId` | Omit on responses; set from JWT on writes |
+| Money in JSON | `BigDecimal` / 2dp; persist **Decimal128** |
+| Calendar dates | `YYYY-MM-DD` ↔ LocalDate @ UTC midnight |
+| Instants | ISO-8601 UTC |
+| Email | Normalize (trim + lowercase) before persist |
 
 ---
 
-## 2. Frontend ↔ MongoDB (by collection)
+## 2. Frontend ↔ MongoDB
 
 ### `users`
-
-| MongoDB field | API / frontend field | Notes |
-|---------------|----------------------|--------|
-| `_id` | `id` | string |
-| `email` | `email` | |
-| `name` | `name` | |
-| `monthlyIncomeTarget` | `monthlyIncomeTarget` | same |
-| `role` | `role` | e.g. `Personal Plan` |
-| `preferences.currency` | `settings.currency` | nested in GET `/users/me` |
-| `preferences.renewalAlerts` | `settings.renewalAlerts` | |
-| `preferences.renewalAlertDays` | `settings.renewalAlertDays` | |
-| `preferences.budgetAlerts` | `settings.budgetAlerts` | |
-| `preferences.aiWeeklyDigest` | `settings.aiWeeklyDigest` | |
-| `passwordHash` | — | never exposed |
-
-### `transactions`
 
 | MongoDB | API / frontend | Notes |
 |---------|----------------|--------|
 | `_id` | `id` | |
-| `merchant` | `merchant` | |
-| `notes` | `notes` | was “description” in early drafts |
-| `category` | `category` | |
-| `type` | `type` | `income` \| `expense` |
-| `amount` | `amount` | |
-| `date` | `date` | `YYYY-MM-DD` |
+| `email` | `email` | normalized |
+| `name` | `name` | |
+| `role` | `accountRole` (preferred) | `user` \| `admin` |
+| `plan` | `plan` **and** legacy UI `role` | Frontend mock uses `role: "Personal Plan"` → map from **`plan`** |
+| `monthlyIncomeTarget` | `monthlyIncomeTarget` | |
+| `preferences.*` | `settings.*` | currency, renewalAlerts, renewalAlertDays, budgetAlerts, aiWeeklyDigest |
+| `passwordHash` | — | never exposed |
+
+### `transactions`
+
+| MongoDB | API / frontend |
+|---------|----------------|
+| `merchant` | `merchant` |
+| `notes` | `notes` |
+| `category` | `category` |
+| `type` | `type` (`income` \| `expense`) |
+| `amount` | `amount` |
+| `date` | `date` (`YYYY-MM-DD`) |
 
 ### `subscriptions`
 
 | MongoDB | API / frontend | Notes |
 |---------|----------------|--------|
-| `_id` | `id` | |
 | `name` | `name` | |
 | `category` | `category` | |
 | `amount` | `amount` | |
 | `billingCycle` | `billingCycle` | `weekly` \| `biweekly` \| `monthly` \| `quarterly` \| `yearly` |
-| `nextRenewalDate` | `nextRenewalDate` | `YYYY-MM-DD` |
-| `lastChargedDate` | `lastChargedDate` | optional |
+| `nextRenewalDate` | `nextRenewalDate` | |
+| `lastChargedDate` | `lastChargedDate` | |
 | `status` | `status` | `active` \| `unused` \| `duplicate` \| `cancelled` |
-| `duplicateOf` | `duplicateOf` | optional string (peer plan name) |
+| `duplicateOf` | `duplicateOf` | **name** string (UI) |
+| `duplicateOfId` | `duplicateOfId` | optional hex id |
 | `confidence` | `confidence` | |
-| `lastUsedDaysAgo` | `lastUsedDaysAgo` | optional int |
-| `aiInsight` | `aiInsight` | optional |
+| `lastUsedDaysAgo` | `lastUsedDaysAgo` | |
+| `aiInsight` | `aiInsight` | |
 
 ### `budgets`
 
 | MongoDB | API / frontend | Notes |
 |---------|----------------|--------|
-| `_id` | `id` | |
+| `limitAmount` | `limit` | |
+| `spent` | `spent` | maintained by DATA-MODEL §B formula |
+| `periodKey` | — | internal |
+| `period` | `period` | display |
 | `category` | `category` | |
-| `limitAmount` | `limit` | API alias |
-| `spent` | `spent` | denormalized; backend refreshes from transactions |
-| `periodKey` | — | internal `YYYY-MM` |
-| `period` | `period` | display e.g. `December 2026` (API) |
 
 ### `debts`
 
-| MongoDB | API / frontend | Notes |
-|---------|----------------|--------|
-| `_id` | `id` | |
-| `name` | `name` | |
-| `lender` | `lender` | |
-| `principal` | `originalAmount` | API alias |
-| `balance` | `balance` | |
-| `interestRate` | `apr` | API alias |
-| `minimumPayment` | `minimumPayment` | |
-| `dueDate` | `dueDate` | |
+| MongoDB | API / frontend |
+|---------|----------------|
+| `name` | `name` |
+| `lender` | `lender` |
+| `principal` | `originalAmount` |
+| `balance` | `balance` |
+| `interestRate` | `apr` |
+| `minimumPayment` | `minimumPayment` |
+| `dueDate` | `dueDate` |
 
 ### `financial_goals`
 
-| MongoDB | API / frontend | Notes |
-|---------|----------------|--------|
-| `_id` | `id` | |
-| `title` | `name` | API alias |
-| `targetAmount` | `targetAmount` | |
-| `currentAmount` | `currentAmount` | |
-| `deadline` | `targetDate` | API alias |
-| `monthlyContribution` | `monthlyContribution` | |
+| MongoDB | API / frontend |
+|---------|----------------|
+| `title` | `name` |
+| `targetAmount` | `targetAmount` |
+| `currentAmount` | `currentAmount` |
+| `monthlyContribution` | `monthlyContribution` |
+| `deadline` | `targetDate` |
 
-### `assistant_messages`
+### Assistant (sessions + messages)
 
-| MongoDB | API / frontend | Notes |
-|---------|----------------|--------|
-| `_id` | `id` | |
-| `role` | `role` | `user` \| `assistant` |
-| `content` | `content` | |
-| `createdAt` | `timestamp` | API alias |
-| `highlights` | `highlights` | string array; assistant only |
-| `usedLlm` | `usedLlm` | assistant only; from AI `used_llm` |
+| Public endpoint | Behavior |
+|-----------------|----------|
+| `POST /api/v1/assistant/sessions` | Create session |
+| `GET /api/v1/assistant/sessions` | List user’s sessions (`updatedAt` desc) |
+| `GET /api/v1/assistant/sessions/{id}/messages` | Messages for session (`id=default` → latest) |
+| `POST /api/v1/assistant/messages` | Body: `{ "message": "...", "sessionId?": "..." }` — see DATA-MODEL §A |
+
+| MongoDB `assistant_messages` | API |
+|------------------------------|-----|
+| `role` | `role` (`user` \| `assistant`) |
+| `content` | `content` |
+| `createdAt` | `timestamp` |
+| `highlights` | `highlights` |
+| `usedLlm` | `usedLlm` |
+| `sessionId` | `sessionId` (hex) |
 
 ---
 
-## 3. MongoDB ↔ AI Engine
+## 3. MongoDB ↔ AI Engine (`ai-engine/app/schemas.py`)
 
-### 3.0 Subscription analyze — `SubscriptionDetectRequest`
+Verified against current Pydantic models. Money crossing to AI becomes **`float`**; dates become **`date`** (`YYYY-MM-DD`).
 
-**Backend internal:** `POST /v1/subscriptions/analyze`
+### 3.0 `POST /v1/subscriptions/analyze` → `SubscriptionDetectRequest`
 
-| JSON field | Type | Source |
-|------------|------|--------|
-| `userId` | string | JWT subject |
-| `transactions` | `Transaction[]` | user’s `transactions` collection (map per §3.1) |
+| AI field | Source |
+|----------|--------|
+| `userId` | JWT subject (string) |
+| `transactions` | mapped `Transaction[]` (§3.1) |
 
-Backend merges `SubscriptionDetectResponse.subscriptions` and `duplicate_groups` into `subscriptions` documents (`status`, `duplicateOf`, `aiInsight`, dates, amounts as Decimal128).
+### 3.1 `transactions` → AI `Transaction`
 
-### 3.1 Transaction → `Transaction` (Pydantic)
-
-| MongoDB `transactions` | AI `Transaction` | Conversion |
-|------------------------|----------------|------------|
-| `_id` | `transaction_id` | `toHexString()` |
-| `date` | `tx_date` | `LocalDate` |
-| `amount` | `amount` | `BigDecimal` → `double` at boundary |
-| `type` `income` | `tx_type` `credit` | enum map |
-| `type` `expense` | `tx_type` `debit` | enum map |
+| MongoDB | AI | Conversion |
+|---------|-----|------------|
+| `_id` | `transaction_id` | hex string |
+| `date` | `tx_date` | LocalDate |
+| `amount` | `amount` | Decimal128 → float (> 0) |
+| `type` `expense` | `tx_type` `debit` | enum |
+| `type` `income` | `tx_type` `credit` | enum |
 | `merchant` | `merchant_name` | |
 | `notes` | `description` | default `""` |
 | `category` | `category` | |
-| — | `currency` | `"USD"` |
+| `users.preferences.currency` | `currency` | default `"USD"` |
 
 ### 3.2 AI `DetectedSubscription` → `subscriptions`
 
-| AI field | MongoDB field | Conversion |
-|----------|---------------|------------|
+| AI | MongoDB | Notes |
+|----|---------|--------|
 | `canonical_merchant` | `name` | |
 | `service_category` | `category` | |
-| `average_amount` | `amount` | → Decimal128 |
+| `average_amount` | `amount` | → Decimal128 scale 2 |
 | `cadence` | `billingCycle` | same enum set |
-| `next_renewal_date` | `nextRenewalDate` | LocalDate |
-| `last_charged_date` | `lastChargedDate` | LocalDate |
-| `confidence` | `confidence` | |
-| `forgotten_risk` `high`/`medium` | `status` | → `unused` if high/medium else `active` |
-| duplicate logic | `status` | → `duplicate` + `duplicateOf` |
-| — | `aiInsight` | optional generated text |
+| `next_renewal_date` | `nextRenewalDate` | |
+| `last_charged_date` | `lastChargedDate` | |
+| `confidence` | `confidence` | double |
+| `forgotten_risk` | → `status` | see DATA-MODEL status table |
+| `duplicate_groups[].merchants` | `status=duplicate`, `duplicateOf` | resolve `duplicateOfId` when peer doc exists |
+| — | `aiInsight` | backend-composed text |
+| matched txs | `sourceTransactionIds` | ObjectId[] |
 
-### 3.3 Debt / goal → AI budget request
+AI also returns `annualized_cost`, `occurrences`, `matched_merchants` — **not persisted** unless added later; use for insight text only.
+
+### 3.3 Budget recommend — `DebtItem` / `SavingsGoal`
 
 | MongoDB `debts` | AI `DebtItem` |
 |-----------------|---------------|
 | `name` | `name` |
-| `balance` | `balance` |
-| `interestRate` | `apr_pct` |
-| `minimumPayment` | `minimum_payment` |
+| `balance` | `balance` (float) |
+| `interestRate` | `apr_pct` (float; default `0` if null) |
+| `minimumPayment` | `minimum_payment` (float; default `0` if null) |
 
 | MongoDB `financial_goals` | AI `SavingsGoal` |
 |---------------------------|------------------|
 | `title` | `name` |
 | `targetAmount` | `target_amount` |
 | `currentAmount` | `current_amount` |
-| derive from deadline | `target_months` | backend calculates |
+| from `deadline` | `target_months` | max(1, months until deadline); default `12` if no deadline |
 
-### 3.4 Assistant — backend → AI Engine
+### 3.4 Assistant — complete AI request
 
-**Backend public (browser):** `POST /api/v1/assistant/messages`
+**Public:** `POST /api/v1/assistant/messages` `{ "message", "sessionId?" }`  
+**Internal:** `POST /v1/assistant/chat` with full `AssistantChatRequest`:
 
-```json
-{ "message": "What should I cut this month?" }
-```
+| Field | Required | Source |
+|-------|----------|--------|
+| `userId` | O | JWT |
+| `message` or `question` | one required | user text |
+| `context` | O | optional summaries |
+| `transactions` | O | §3.1 maps |
+| `monthly_income` | O | `users.monthlyIncomeTarget` → float |
+| `debts` | O | §3.3 |
+| `goals` | O | §3.3 |
 
-**Backend internal (AI Engine only):** `POST /v1/assistant/chat`  
-(Implementation may also expose `POST /api/v1/assistant/chat` on the AI service — still **not** called from the frontend.)
+**Response → MongoDB:**
 
-**Full `AssistantChatRequest` (Pydantic) — backend must assemble:**
-
-| JSON field | Type | Required | Source |
-|------------|------|----------|--------|
-| `userId` | string | O | JWT subject (hex or subject id) |
-| `message` | string | O* | user text (*one of `message` or `question`) |
-| `question` | string | O* | duplicate alias for older clients |
-| `context` | object | O | optional: subscription summary, budget alerts |
-| `transactions` | `Transaction[]` | O (default `[]`) | map from `transactions` collection |
-| `monthly_income` | number | O | `users.monthlyIncomeTarget` or income rollup |
-| `debts` | `DebtItem[]` | O | map from `debts` |
-| `goals` | `SavingsGoal[]` | O | map from `financial_goals` |
-
-Each nested **`Transaction`** for AI:
-
-```json
-{
-  "transaction_id": "<transactions._id hex>",
-  "tx_date": "2025-12-01",
-  "amount": 9.99,
-  "currency": "USD",
-  "merchant_name": "StreamFlix",
-  "description": "<transactions.notes or \"\">",
-  "tx_type": "debit",
-  "category": "subscriptions"
-}
-```
-
-Each nested **`DebtItem`:**
-
-```json
-{
-  "name": "Student loan",
-  "balance": 8500.0,
-  "apr_pct": 5.2,
-  "minimum_payment": 145.0
-}
-```
-
-Each nested **`SavingsGoal`:**
-
-```json
-{
-  "name": "Emergency fund",
-  "target_amount": 5000.0,
-  "current_amount": 1200.0,
-  "target_months": 12
-}
-```
-
-(`target_months`: backend derives from `deadline` and current date when possible.)
-
-**Example assembled payload (minimal):**
-
-```json
-{
-  "userId": "674a1b2c3d4e5f6789012345",
-  "message": "What subscriptions should I review?",
-  "monthly_income": 5200.0,
-  "transactions": [],
-  "debts": [],
-  "goals": [],
-  "context": { "renewalAlertsEnabled": true }
-}
-```
-
-**AI response → persist assistant message:**
-
-| AI `AssistantChatResponse` | MongoDB `assistant_messages` |
-|----------------------------|------------------------------|
+| AI `AssistantChatResponse` | MongoDB |
+|----------------------------|---------|
 | `answer` | `content` |
 | `used_llm` | `usedLlm` |
-| derived bullets | `highlights` | optional parse or separate summary step |
+| (optional derived) | `highlights` |
+| `disclaimer` | not stored (or append in UI) |
 
 ---
 
-## 4. Subscription refresh flow
+## 4. Subscription refresh (no budget double-count)
 
 1. Frontend: `POST /api/v1/subscriptions/refresh`
-2. Backend loads transactions → `POST /v1/subscriptions/analyze` with `{ userId, transactions }`
-3. Backend merges AI results into `subscriptions` documents (status, duplicateOf, aiInsight, etc.)
-4. Backend updates `budgets.spent` for subscription category where applicable
+2. Backend → AI `POST /v1/subscriptions/analyze`
+3. Upsert/merge `subscriptions` documents only
+4. **Do not** mutate `budgets.spent` here unless expense transactions also changed
 
 ---
 
 ## 5. Version
 
-**Contract version:** 2.0 (matches DATA-MODEL v2.0). Breaking changes require version bump + coordinated PR across backend and frontend.
+**Contract version:** **2.1** (DATA-MODEL v2.1). Breaking changes require a version bump and coordinated backend/frontend review.

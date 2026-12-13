@@ -10,7 +10,7 @@
 | Read order | File |
 |------------|------|
 | 1 | [docs/GETTING-STARTED.md](./docs/GETTING-STARTED.md) |
-| 2 | [docs/DATA-MODEL.md](./docs/DATA-MODEL.md) — **ER diagram + collections** (share with backend) |
+| 2 | [docs/DATA-MODEL.md](./docs/DATA-MODEL.md) — **v2.1 collections + behavioral contracts** (share with backend) |
 | 3 | [docs/TEAM-WORKFLOW.md](./docs/TEAM-WORKFLOW.md) |
 | 4 | [docs/INTEGRATION-SMOKE-TEST.md](./docs/INTEGRATION-SMOKE-TEST.md) |
 | 5 | [docs/INTEGRATION-CONTRACTS.md](./docs/INTEGRATION-CONTRACTS.md) — **frontend + AI field mappings (v2)** |
@@ -41,8 +41,9 @@ database/
 
 ## Deliverable checklist
 
-- [x] Eight collection schemas v2 (`docs/DATA-MODEL.md`)
-- [x] Integration contracts v2 (`docs/INTEGRATION-CONTRACTS.md`)
+- [x] Eight collection schemas v2.1 (`docs/DATA-MODEL.md`)
+- [x] Integration contracts v2.1 (`docs/INTEGRATION-CONTRACTS.md`)
+- [x] Session lifecycle, budget spent rules, email/date/money/AI enum clarity
 - [x] Index script (`indexes/create-indexes.mongodb.js`)
 - [x] Sample seeds (`seeds/sample-data.json`, `seeds/seed-finwise.mongodb.js`)
 - [x] `MONGODB_URI` in root `.env.example` (on `main`)
