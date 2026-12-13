@@ -8,8 +8,12 @@ Aligns with [backend/README.md](../../backend/README.md): **Java 21**, **Spring 
 
 ## Connection
 
-```properties
-spring.data.mongodb.uri=${MONGODB_URI}
+Spring Boot **4.2.0** (`application.yml`):
+
+```yaml
+spring:
+  mongodb:
+    uri: ${MONGODB_URI}
 ```
 
 From [.env.example](../../.env.example): `mongodb://localhost:27017/finwise`

@@ -41,7 +41,7 @@ erDiagram
 | `Decimal128` | `BigDecimal` | `amount`, `limitAmount`, `principal`, `balance`, `targetAmount`, `currentAmount` |
 
 - **Currency:** USD assumed for v1; store **amounts only** (no currency column until i18n).
-- **Scale:** Use **2 decimal places** at API/UI boundaries (`setScale(2, RoundingMode.HALF_IGN)` when persisting or in DTO mapping).
+- **Scale:** Use **2 decimal places** at API/UI boundaries (`setScale(2, RoundingMode.HALF_UP)` when persisting or in DTO mapping).
 - **Not money:** `confidence` (0–1) and `interestRate` (annual %, e.g. `5.25`) → `BigDecimal` with appropriate scale, or `Double` if Member 2 prefers; default here: **`BigDecimal`** for `interestRate`, **`Double`** for `confidence`.
 
 Spring Data MongoDB maps `BigDecimal` to **Decimal128** by default. Do not use `double`/`Double` for persisted money fields.
