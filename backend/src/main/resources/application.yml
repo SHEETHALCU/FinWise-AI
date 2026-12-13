@@ -3,6 +3,11 @@ spring:
     name: finwise-backend
   mongodb:
     uri: ${MONGODB_URI:mongodb://localhost:27017/finwise}
+  data:
+    mongodb:
+      auto-index-creation: true
+      representation:
+        big-decimal: decimal128
 
 server:
   port: ${BACKEND_PORT:4000}
