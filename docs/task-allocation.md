@@ -33,16 +33,16 @@ The project follows a modular development approach in which each member works on
 **Primary Responsibility:** Server-side development and API management.
 
 **Tasks:**
-- Set up the Node.js and Express.js server.
-- Implement user registration and authentication.
-- Develop REST APIs.
+- Set up the Java Spring Boot server (Maven).
+- Implement user registration and authentication (Spring Security, JWT, BCrypt).
+- Develop REST APIs (`/api/v1/*`).
 - Handle income and expense management operations.
 - Implement subscription management logic.
-- Connect backend services with the database.
+- Connect backend services with MongoDB (Spring Data MongoDB).
 - Integrate the AI engine through API communication.
 - Implement input validation and error handling.
 
-**Technology:** Node.js, Express.js, REST APIs.
+**Technology:** Java 21, Spring Boot 4.2, Maven, Spring Web, Spring Data MongoDB, Spring Security, REST APIs.
 
 **Expected Deliverable:** Functional backend services and APIs.
 
@@ -83,14 +83,14 @@ The project follows a modular development approach in which each member works on
 **Tasks:**
 - Design the database schema.
 - Identify entities, attributes and relationships.
-- Define MongoDB collections (or Mongoose models) for users, transactions, subscriptions, budgets, debts and financial goals.
+- Define MongoDB collections and document structures for users, transactions, subscriptions, budgets, debts and financial goals (see `database/docs/DATA-MODEL.md`).
 - Implement database connections.
 - Manage data storage and retrieval.
 - Integrate frontend, backend and AI engine modules with the team.
 - Perform integration testing.
 - Identify and help resolve system-level issues.
 
-**Technology:** MongoDB, Git and GitHub (Mongoose or native driver from Node.js backend).
+**Technology:** MongoDB, Git and GitHub (aligned with Spring Data MongoDB in the backend).
 
 **Expected Deliverable:** Functional database structure and integrated application.
 

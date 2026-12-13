@@ -12,8 +12,7 @@ Stateless REST API gateway and business layer for FinWise AI: user authenticatio
 
 1. Read [docs/project-architecture.md](../docs/project-architecture.md) (§2.2).
 2. Read [docs/integration-guide.md](../docs/integration-guide.md) and inspect [ai-engine/app/schemas.py](../ai-engine/app/schemas.py) for exact AI service contracts.
-3. Coordinate MongoDB collection names, document structures, IDs, and indexes with `database/` before finalizing `@Document` models.
-4. Note: [docs/technology-alignment.md](../docs/technology-alignment.md) and [docs/task-allocation.md](../docs/task-allocation.md) still mention Node.js/Express and should be updated in coordination with the team.
+3. Implement `@Document` models per [database/docs/DATA-MODEL.md](../database/docs/DATA-MODEL.md) and [database/docs/SPRING-DATA-MONGODB.md](../database/docs/SPRING-DATA-MONGODB.md) (collection names, indexes, field types).
 
 ## Prerequisites
 
