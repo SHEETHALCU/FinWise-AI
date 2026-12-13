@@ -82,14 +82,18 @@ jobs:
           distribution: 'temurin'
           cache: 'maven'
           cache-dependency-path: backend/pom.xml
-      - name: Test and package
+      - name: Maven test
         run: |
           if [ ! -f pom.xml ]; then
-            echo "No pom.xml yet; skipping backend tests."
+            echo "No pom.xml yet; skipping backend Maven tests."
             exit 0
           fi
-          chmod +x mvnw
-          ./mvnw -B verify
+          chmod +x mvnw || true
+          if [ -f ./mvnw ]; then
+            ./mvnw -B verify
+          else
+            mvn -B verify
+          fi
 
   ai-engine:
     needs: changes
@@ -123,11 +127,11 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Validate database documentation folder
+      - name: Validate database module layout
         run: |
           test -f database/README.md
-          if [ -d database/schemas ] || [ -d database/indexes ] || [ -d database/seeds ]; then
-            ls -la database/
-          else
-            echo "MongoDB layout (schemas/indexes/seeds) not added yet (expected during Phase 2)."
-          fi
+          test -f database/docs/DATA-MODEL.md
+          test -f database/docs/INTEGRATION-CONTRACTS.md
+          test -f database/indexes/create-indexes.mongodb.js
+          test -f database/seeds/seed-finwise.mongodb.js
+          ls -la database/schemas/

@@ -1,43 +1,64 @@
 # FinWise AI – Database & Integration (Member 4)
 
-**Stack:** MongoDB  
-**Branch:** `feature/database`
+**Stack:** MongoDB · **Backend implementation:** Java 21 + Spring Boot 4.2 + Spring Data MongoDB  
+**Git branch:** `feature/database` · Contract version: **DATA-MODEL v2.1**
 
-## Purpose
+---
 
-Data model design, collection indexes, seed data, Docker Compose integration, integration testing, CI/CD coordination.
+## For backend developers (start here)
 
-## Before you start
+Implement Spring `@Document` models and repositories from these three docs only:
 
-1. [docs/project-architecture.md](../docs/project-architecture.md) (§2.4)
-2. [docs/ci-cd-pipeline.md](../docs/ci-cd-pipeline.md)
-3. [docs/integration-guide.md](../docs/integration-guide.md)
+1. [docs/DATA-MODEL.md](./docs/DATA-MODEL.md) — eight collections, fields, BSON types, behaviors  
+2. [docs/SPRING-DATA-MONGODB.md](./docs/SPRING-DATA-MONGODB.md) — Decimal128 config, ObjectId ↔ DTO strings, indexes  
+3. [docs/INTEGRATION-CONTRACTS.md](./docs/INTEGRATION-CONTRACTS.md) — frontend aliases + AI Engine (`schemas.py`) mappings  
 
-## Layout
+Sign-off packet: [docs/INTEGRATION-SIGNOFF.md](./docs/INTEGRATION-SIGNOFF.md)
 
-Document models and optional migration/seed scripts:
+The API is implemented only with Spring Boot + Spring Data MongoDB (`@Document` / `MongoRepository`).
 
-```text
-database/
-├── schemas/          # JSON Schema docs or shared model descriptions (optional)
-├── indexes/          # Index definitions (e.g. createIndexes scripts)
-├── seeds/            # Optional dev seed data (JSON)
-└── README.md
+---
+
+## Documentation map
+
+| Read order | File |
+|------------|------|
+| 1 | [docs/GETTING-STARTED.md](./docs/GETTING-STARTED.md) |
+| 2 | [docs/DATA-MODEL.md](./docs/DATA-MODEL.md) |
+| 3 | [docs/SPRING-DATA-MONGODB.md](./docs/SPRING-DATA-MONGODB.md) |
+| 4 | [docs/INTEGRATION-CONTRACTS.md](./docs/INTEGRATION-CONTRACTS.md) |
+| 5 | [docs/INTEGRATION-SIGNOFF.md](./docs/INTEGRATION-SIGNOFF.md) |
+| 6 | [docs/INTEGRATION-SMOKE-TEST.md](./docs/INTEGRATION-SMOKE-TEST.md) |
+| 7 | [docs/TEAM-WORKFLOW.md](./docs/TEAM-WORKFLOW.md) |
+| 8 | [FINAL-CHECKS.md](./FINAL-CHECKS.md) |
+
+Repo: [docs/technology-alignment.md](../docs/technology-alignment.md) · [docs/integration-guide.md](../docs/integration-guide.md) · [.env.example](../.env.example) (`MONGODB_URI`)
+
+---
+
+## Apply indexes and seed
+
+```powershell
+mongosh "mongodb://localhost:27017/finwise" database/indexes/create-indexes.mongodb.js
+mongosh "mongodb://localhost:27017/finwise" database/seeds/seed-finwise.mongodb.js
 ```
 
-Example index script naming:
+- Money in seed: **Decimal128** via `NumberDecimal`
+- Email: unique index `users_email_unique` (store lowercase)
+- `sample-data.json` is **reference only** (not importable)
 
-```text
-indexes/users.js
-indexes/transactions.js
-```
+---
 
-Backend (Member 2) typically owns **Mongoose models** under `backend/src/models/`; keep this folder for team-wide ER diagrams, seeds, and Mongo init used in Docker.
+## Status
 
-## Deliverable checklist
+**Module complete (v2.1)** — [MODULE-COMPLETE.md](./MODULE-COMPLETE.md) · eight collections unchanged.
 
-- [ ] Collection/model diagram linked or embedded here
-- [ ] `MONGODB_URI` documented in root `.env.example`
-- [ ] Indexes defined for userId + common query fields
-- [ ] Root `docker/docker-compose.yml` includes `mongo` when services exist
-- [ ] Integration smoke test documented
+| Item | Status |
+|------|--------|
+| Schemas + contracts v2.1 | Done |
+| Indexes script verified | Done (see FINAL-CHECKS) |
+| Seed + Decimal128 verified | Done |
+| Member 4 contract verification vs AI | Done (`INTEGRATION-SIGNOFF`) |
+| Member 2 / Member 3 PR approval | Pending merge review |
+
+**Note:** Prefer not to edit `backend/README.md` from this branch; link to `database/docs/*` instead.
