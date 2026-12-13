@@ -10,7 +10,6 @@ public enum SubscriptionStatus {
     ACTIVE("active"),
     UNUSED("unused"),
     DUPLICATE("duplicate"),
-    FORGOTTEN("forgotten"),
     CANCELLED("cancelled");
 
     private final String value;

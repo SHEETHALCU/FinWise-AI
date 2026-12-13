@@ -19,7 +19,8 @@ import org.springframework.data.mongodb.core.mapping.FieldType;
 @Document(collection = "transactions")
 @CompoundIndexes({
         @CompoundIndex(name = "transactions_userId_date", def = "{'userId': 1, 'date': -1}"),
-        @CompoundIndex(name = "transactions_userId_category", def = "{'userId': 1, 'category': 1}")
+        @CompoundIndex(name = "transactions_userId_category", def = "{'userId': 1, 'category': 1}"),
+        @CompoundIndex(name = "transactions_userId_category_date", def = "{'userId': 1, 'category': 1, 'date': -1}")
 })
 public class TransactionDocument {
 
@@ -34,7 +35,10 @@ public class TransactionDocument {
     private TransactionType type;
     private String category;
     private String merchant;
-    private String description;
+
+    @Field("notes")
+    private String notes;
+
     private LocalDate date;
 
     @CreatedDate
@@ -94,12 +98,12 @@ public class TransactionDocument {
         this.merchant = merchant;
     }
 
-    public String getDescription() {
-        return description;
+    public String getNotes() {
+        return notes;
     }
 
-    public void setDescription(String description) {
-        this.description = description;
+    public void setNotes(String notes) {
+        this.notes = notes;
     }
 
     public LocalDate getDate() {

@@ -10,14 +10,14 @@ public interface BudgetRepository extends MongoRepository<BudgetDocument, Object
 
     List<BudgetDocument> findByUserId(ObjectId userId);
 
-    List<BudgetDocument> findByUserIdAndPeriod(ObjectId userId, String period);
+    List<BudgetDocument> findByUserIdAndPeriodKey(ObjectId userId, String periodKey);
 
     Optional<BudgetDocument> findByIdAndUserId(ObjectId id, ObjectId userId);
 
-    Optional<BudgetDocument> findByUserIdAndCategoryIgnoreCaseAndPeriod(
+    Optional<BudgetDocument> findByUserIdAndCategoryIgnoreCaseAndPeriodKey(
             ObjectId userId,
             String category,
-            String period
+            String periodKey
     );
 
     long deleteByIdAndUserId(ObjectId id, ObjectId userId);
