@@ -43,7 +43,7 @@ Target compose services:
 | `ai-engine` | `./ai-engine` | 8000 |
 | `frontend` | `./frontend` | 3000 |
 
-Member 4 typically adds the root `docker/docker-compose.yml`. Until then, each member documents standalone run instructions in their module `README.md`.
+Member 4 owns `docker/docker-compose.yml` (Mongo first; full stack later). Local Mongo setup: [docker/README.md](../docker/README.md) / `.\docker\setup-mongo.ps1`. Each module still documents standalone run instructions in its README.
 
 ---
 

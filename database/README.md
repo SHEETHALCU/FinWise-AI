@@ -36,12 +36,13 @@ Repo: [docs/technology-alignment.md](../docs/technology-alignment.md) · [docs/i
 
 ---
 
-## Apply indexes and seed
+## Apply indexes and seed (Docker — recommended)
 
 ```powershell
-mongosh "mongodb://localhost:27017/finwise" database/indexes/create-indexes.mongodb.js
-mongosh "mongodb://localhost:27017/finwise" database/seeds/seed-finwise.mongodb.js
+.\docker\setup-mongo.ps1
 ```
+
+See [docker/README.md](../docker/README.md). Compass URI: `mongodb://127.0.0.1:27017/finwise`
 
 - Money in seed: **Decimal128** via `NumberDecimal`
 - Email: unique index `users_email_unique` (store lowercase)
