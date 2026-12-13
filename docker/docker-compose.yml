@@ -1,0 +1,26 @@
+# FinWise AI – local infrastructure (Member 4)
+# MongoDB for development. Backend/AI/frontend services can be added later.
+#
+# Usage (from repo root):
+#   docker compose -f docker/docker-compose.yml up -d
+#   .\docker\setup-mongo.ps1
+
+services:
+  mongo:
+    image: mongo:7
+    container_name: finwise-mongo
+    ports:
+      - "27017:27017"
+    volumes:
+      - finwise-mongo-data:/data/db
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--eval", "db.runCommand({ ping: 1 }).ok"]
+      interval: 10s
+      timeout: 10s
+      retries: 12
+      start_period: 40s
+    restart: unless-stopped
+
+volumes:
+  finwise-mongo-data:
+    name: finwise-mongo-data
