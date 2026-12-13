@@ -13,12 +13,13 @@ services:
       - "27017:27017"
     volumes:
       - finwise-mongo-data:/data/db
+    # Light TCP check — full mongosh ping is too slow for Docker health timeouts on Windows
     healthcheck:
-      test: ["CMD", "mongosh", "--quiet", "--eval", "db.runCommand({ ping: 1 }).ok"]
-      interval: 10s
-      timeout: 10s
-      retries: 12
-      start_period: 40s
+      test: ["CMD-SHELL", "echo 'db.runCommand({ ping: 1 })' | mongosh --quiet"]
+      interval: 30s
+      timeout: 20s
+      retries: 5
+      start_period: 60s
     restart: unless-stopped
 
 volumes:

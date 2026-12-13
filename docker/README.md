@@ -11,7 +11,7 @@ Local infrastructure for FinWise AI. **Phase 1:** MongoDB only. Backend / AI / f
 From repo root in PowerShell:
 
 ```powershell
-.\docker\setup-mongo.ps1
+powershell -ExecutionPolicy Bypass -File .\docker\setup-mongo.ps1
 ```
 
 Or manually:
