@@ -117,8 +117,10 @@ Subscription detect: backend calls `POST /v1/subscriptions/analyze` (AI also ali
 
 | Role | Confirms | Status |
 |------|----------|--------|
-| Member 4 (database) | Collections, indexes, seeds, contracts match `schemas.py` | **Verified** |
-| Member 2 (backend) | Will implement Spring models/repos from this contract | Approve PR #5 |
-| Member 3 (AI) | Endpoint + Pydantic field names unchanged vs this mapping | Approve PR #5 |
+| Member 4 (database) | Collections, indexes, seeds, Decimal128, email unique, contracts match `schemas.py` | **Verified** |
+| Member 2 (backend) | Spring Boot is sole API; will implement from DATA-MODEL / SPRING-DATA-MONGODB / INTEGRATION-CONTRACTS | **Approve PR #5** |
+| Member 3 (AI) | Endpoint + Pydantic field names match this mapping | **Approve PR #5** |
 
-**Indexes verified locally:** see [FINAL-CHECKS.md](../FINAL-CHECKS.md) (rerun logged with this PR update).
+**Stack decision:** Spring Boot 4.2 only (see `docs/technology-alignment.md` — closed).  
+**Schema:** eight collections unchanged; no field renames.  
+**Indexes / seed:** see [FINAL-CHECKS.md](../FINAL-CHECKS.md).

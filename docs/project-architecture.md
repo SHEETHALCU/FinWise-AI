@@ -18,7 +18,7 @@ This document describes the **system architecture**, **module boundaries**, **pr
 | Layer | Technology | Owner |
 |-------|------------|--------|
 | Frontend | React.js, HTML, CSS, JavaScript | Member 1 |
-| Backend API | Java 21, Spring Boot, Spring Data MongoDB, REST | Member 2 |
+| Backend API | **Java 21, Spring Boot 4.2, Spring Data MongoDB, Maven, REST** (sole backend) | Member 2 |
 | AI / ML services | Python, FastAPI, Pandas, NumPy, Scikit-learn, LLM APIs | Member 3 |
 | Database | MongoDB | Member 4 |
 | Version control | Git, GitHub | All |
@@ -254,10 +254,10 @@ Each module README should document:
 Step-by-step Jenkins → Docker → Kubernetes flow is documented in [ci-cd-pipeline.md](./ci-cd-pipeline.md). At a high level:
 
 1. **Source** – Push to GitHub (`main` or PR branches).
-2. **CI** – Lint, unit tests per module; build artifacts (npm, pytest, optional Docker).
+2. **CI** – Per module: frontend **npm**; backend **Maven (`./mvnw`)**; AI **pytest**; then optional Docker build.
 3. **CD** – Push images to registry; deploy to Kubernetes; monitor with Prometheus/Grafana.
 
-GitHub Actions in `.github/workflows/` can run checks on every PR until Jenkins is wired. Backend CI uses **Maven** (`mvnw test`). See [ci-cd-pipeline.md](./ci-cd-pipeline.md).
+GitHub Actions in `.github/workflows/` run on every PR until Jenkins is wired. Backend CI is **Java 21 + Maven only** (never npm in `backend/`). See [ci-cd-pipeline.md](./ci-cd-pipeline.md) and [technology-alignment.md](./technology-alignment.md).
 
 ---
 

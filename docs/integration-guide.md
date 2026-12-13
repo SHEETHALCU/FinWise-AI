@@ -125,7 +125,15 @@ Every PR toward `main` should include:
 
 ## 6. Technology alignment
 
-Backend implementation is **Spring Boot + Spring Data MongoDB** (see [technology-alignment.md](./technology-alignment.md) and [database/docs/SPRING-DATA-MONGODB.md](../database/docs/SPRING-DATA-MONGODB.md)).
+**Agreed backend (only):** Java 21 + Spring Boot 4.2 + Spring Data MongoDB + Maven.
+
+Implement models from:
+
+- [database/docs/DATA-MODEL.md](../database/docs/DATA-MODEL.md)
+- [database/docs/SPRING-DATA-MONGODB.md](../database/docs/SPRING-DATA-MONGODB.md)
+- [database/docs/INTEGRATION-CONTRACTS.md](../database/docs/INTEGRATION-CONTRACTS.md)
+
+Stack decision: [technology-alignment.md](./technology-alignment.md) (closed — Spring Boot is the sole API implementation).
 
 ---
 

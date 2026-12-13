@@ -1,39 +1,32 @@
 # Final checks (PR #5)
 
-## 1. Spring Boot + Spring Data MongoDB (consistent)
+## 1. Backend stack (closed)
 
-| Location | Backend stack |
-|----------|---------------|
-| `docs/technology-alignment.md` | Java 21 + Spring Boot 4.2 + Spring Data MongoDB + Maven only |
-| `docs/ci-cd-pipeline.md` | Maven for backend; npm **frontend only** |
-| `.github/workflows/ci.yml` | `setup-java` 21 + `./mvnw -B test` (not npm) |
-| `database/` docs | Spring `@Document` / Spring Data MongoDB |
-| `backend/README.md` | Spring Boot 4.2.0 |
+**Sole backend:** Java 21 + Spring Boot 4.2 + Spring Data MongoDB + Maven (decision closed).
 
-**Forbidden for backend:** Node.js, Express, Mongoose, `npm ci` in `backend/`.
+Documented in `docs/technology-alignment.md`, `docs/project-architecture.md`, `docs/integration-guide.md`, `database/README.md`.  
+Backend CI: `.github/workflows/ci.yml` → `setup-java` 21 + `./mvnw -B verify`.  
+npm applies to the **frontend** module only.
 
 ## 2. Indexes (executed)
-
-Command:
-
-```text
-mongosh "mongodb://localhost:27017/finwise" database/indexes/create-indexes.mongodb.js
-```
-
-Result on Docker `mongo:7`:
 
 ```text
 FinWise indexes (v2.1) applied on database: finwise
 ```
 
-Expected index names include: `users_email_unique`, `transactions_userId_date`, `transactions_userId_category`, `transactions_userId_category_date`, `subscriptions_userId_status`, `subscriptions_userId_nextRenewalDate`, `subscriptions_userId_duplicateOfId`, `budgets_user_category_periodKey_unique`, `budgets_userId_periodKey`, `debts_userId`, `financial_goals_userId`, `assistant_sessions_userId_updatedAt`, `assistant_messages_userId_sessionId_createdAt`.
+Includes `users_email_unique` and all v2.1 compounds (transactions, subscriptions, budgets, assistant).
 
 ## 3. Seed + Decimal128 (executed)
 
-`seed-finwise.mongodb.js` loads demo data; expense `amount` BSON type **Decimal128**; unique email index present.
+`seed-finwise.mongodb.js` inserts demo user tree; monetary BSON type **Decimal128**; budget `spent` consistent with expense-only formula.
 
-## 4. Backend + AI sign-off packet
+## 4. Unique email
 
-See [docs/INTEGRATION-SIGNOFF.md](./docs/INTEGRATION-SIGNOFF.md) — collection names, ID formats, dates, money, and AI enum mappings verified against `ai-engine/app/schemas.py`.
+Index `users_email_unique` on `users.email`; emails stored lowercase.
 
-**Working contract:** DATA-MODEL v2.1 + INTEGRATION-CONTRACTS v2.1 (no schema redesign).
+## 5. Sign-off
+
+[docs/INTEGRATION-SIGNOFF.md](./docs/INTEGRATION-SIGNOFF.md) — Member 4 verified vs `ai-engine/app/schemas.py`.  
+Member 2 / Member 3: approve PR #5.
+
+**Contract unchanged:** eight collections; ObjectId / Decimal128 / index strategy retained (v2.1).
