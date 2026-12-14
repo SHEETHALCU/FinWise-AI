@@ -4,20 +4,24 @@
 **Branch:** `feature/frontend`  
 **Port:** `3000`
 
+The browser talks only to the Spring Boot API. It does not call MongoDB or the Python AI engine directly.
+
 ## Pages & Features
 
-- **Authentication (`/login`, `/register`):** Form validation, password strength indicator, visibility toggles, and protected routing.
-- **Financial Overview Dashboard (`/dashboard`):** Income/expense/subscription KPIs, derived month-over-month income change, 6-month cashflow bar chart, category donut chart, upcoming renewals, AI alert banner, and loading/retry states.
-- **Subscription Intelligence (`/subscriptions`):** Status filters (`All Plans`, `Needs Attention`, `Active`, `Cancelled`), unused vs. duplicate savings breakdown, AI scan trigger, keep/cancel/restore actions, and loading/error handling.
-- **Income & Expense Tracker (`/transactions`):** Search, type filter, filtered totals, add transaction modal, RFC-style CSV import (quoted fields & escaped quotes), delete, and loading/error handling.
-- **Budgets, Debts & Goals (`/planning`):** Monthly category budgets (create budget), financial goals (create goal + `+$100` quick boost), debt management (add debt + log payment), and loading/error handling.
-- **AI Financial Assistant (`/assistant`):** Conversational chat UI with Markdown formatting, typing indicator, duplicate-submit guard, error/retry handling, and auto-scroll.
-- **Profile & Settings (`/settings`):** Profile editing, currency & notification preferences, password change validation, local mock persistence, and sign out.
+- **Authentication (`/login`, `/register`):** Form validation, password strength indicator, visibility toggles, and protected routing. A missing or rejected token returns the user to `/login`.
+- **Financial Overview Dashboard (`/dashboard`):** Income, expense, and recurring-subscription KPIs from live transactions and subscriptions, a cashflow chart derived from transactions, a category donut, upcoming renewals, an AI alert banner, and loading/retry states.
+- **Subscription Intelligence (`/subscriptions`):** Status filters (`All Plans`, `Needs Attention`, `Active`, `Cancelled`), unused vs. duplicate savings, AI scan, create/edit/cancel/restore/delete, and **Mark as Paid**. Creating a plan stores the recurring cost only. Mark as Paid records one expense for that billing cycle, advances the next payment date, and leaves budget totals to the matching expense category.
+- **Income & Expense Tracker (`/transactions`):** Search, type filter, filtered totals, add/edit/delete, and RFC-style CSV import (one `POST /transactions` per row).
+- **Budgets, Debts & Goals (`/planning`):** Monthly category budgets, savings goals (including a quick contribution), and debts (add debt and log a payment), with loading and error handling.
+- **AI Financial Assistant (`/assistant`):** Chat UI with Markdown formatting, suggested prompts, typing indicator, duplicate-submit guard, error/retry, and new chat. Reply text is whatever `POST /assistant/messages` returns.
+- **Profile & Settings (`/settings`):** Profile editing, currency and notification preferences, and sign out. Password change works in mock mode only; the live API has no password endpoint, and the page says so.
 
 ## Before You Start
 
 1. Read [docs/project-architecture.md](../docs/project-architecture.md) (§2.1).
-2. Read [docs/integration-guide.md](../docs/integration-guide.md) and [backend/README.md](../backend/README.md) for planned API routes and environment variables.
+2. Read [docs/integration-guide.md](../docs/integration-guide.md) and [backend/README.md](../backend/README.md) for the API routes this app calls.
+
+Run MongoDB and the Spring Boot API (`http://localhost:4000`) before using the app in live mode. The assistant also needs the AI engine, which the backend calls.
 
 ## Setup, Development, Tests & Build
 
@@ -25,7 +29,7 @@
 cd frontend
 npm install
 npm run dev       # Starts Vite dev server on http://localhost:3000
-npm test          # Runs Vitest unit & component tests
+npm test          # Runs Vitest unit & component tests (mock mode)
 npm run build     # Builds production bundle into dist/
 ```
 
@@ -33,15 +37,31 @@ npm run build     # Builds production bundle into dist/
 
 ## Environment Variables & Integration Status
 
-Copy [frontend/.env.example](./.env.example) to `frontend/.env.local` (never commit `.env` files):
+Copy [frontend/.env.example](./.env.example) to `frontend/.env.local` only when you need a local override (never commit `.env` files). With no env file, the app uses the defaults below.
 
 | Variable | Default | Purpose |
 |---|---|---|
-| `VITE_USE_MOCKS` | `true` (when not `'false'`) | Runs standalone with separate mock data in `src/services/mockData.js` and local browser persistence |
-| `VITE_API_BASE_URL` | `http://localhost:4000/api/v1` | Planned backend REST API base URL |
+| `VITE_USE_MOCKS` | `false` | Live API. Set to `true` to use `src/services/mockData.js` and browser `localStorage` instead of the backend. Vitest sets this to `true`. |
+| `VITE_API_BASE_URL` | `http://localhost:4000/api/v1` | Spring Boot REST base URL |
 
-- **Current Status (Mock Mode):** Live backend integration is **pending backend availability** (the backend module in `backend/` is not implemented/running yet). Keep `VITE_USE_MOCKS=true` until Member 2's backend is merged and running on `http://localhost:4000/api/v1`.
-- **When Backend Is Ready:** Set `VITE_USE_MOCKS=false` and `VITE_API_BASE_URL=http://localhost:4000/api/v1` in `frontend/.env.local`.
+Live mode is on unless `VITE_USE_MOCKS` is exactly `true`. `.env.example` sets `VITE_USE_MOCKS=false`.
+
+Calls go to `/api/v1` only:
+
+- `GET /health`
+- `POST /auth/register`, `POST /auth/login`, `GET /auth/me`
+- `GET/PUT /users/me`, `PATCH /users/me/preferences`
+- `GET/POST /transactions`, `PUT/DELETE /transactions/{id}`
+- `GET/POST /subscriptions`, `GET/PUT/DELETE /subscriptions/{id}`, `POST /subscriptions/refresh`
+- `GET/POST/PUT/DELETE` for `/budgets`, `/debts`, and `/goals`
+- `GET/POST /assistant/sessions`, `POST /assistant/messages`
+
+Mark as Paid is composed in the client: one `POST /transactions`, then `PUT /subscriptions/{id}` with `lastChargedDate` and the next renewal date. The backend recomputes the matching budget from that expense.
+
+## Known limitations
+
+- **Password change** is mock-only. Live mode shows that the backend API does not support it.
+- **Assistant wording** for suggested prompts is produced by the AI engine through the backend. The frontend sends the prompt and renders the reply.
 
 ## Deliverable Checklist
 

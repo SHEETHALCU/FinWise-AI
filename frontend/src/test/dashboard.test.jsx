@@ -119,6 +119,57 @@ describe('Dashboard loading & error handling', () => {
     });
     expect(screen.getByText(/No upcoming subscription renewals tracked yet\./i)).toBeInTheDocument();
     expect(screen.getByText(/No recent transactions recorded yet\./i)).toBeInTheDocument();
+    expect(
+      screen.getByText(/No expenses recorded yet\. Add an expense transaction to see your category breakdown\./i)
+    ).toBeInTheDocument();
+    expect(screen.getByText(/No cashflow history yet\./i)).toBeInTheDocument();
+  });
+
+  it('shows zero-expense breakdown state when only income transactions exist', async () => {
+    localStorage.setItem('finwise_token', 'mock-token');
+    localStorage.setItem(
+      'finwise_user',
+      JSON.stringify({
+        id: 'usr_101',
+        name: 'Aarav Sharma',
+        email: 'aarav@finwise.ai',
+        settings: { currency: 'INR' },
+      })
+    );
+    vi.spyOn(transactionsApi, 'list').mockResolvedValue([
+      {
+        id: 'tx_inc_only',
+        date: '2026-12-01',
+        merchant: 'Salary Deposit',
+        category: 'Salary',
+        type: 'income',
+        amount: 5000,
+      },
+    ]);
+    vi.spyOn(subscriptionsApi, 'list').mockResolvedValue([]);
+    vi.spyOn(planningApi, 'getOverview').mockResolvedValue({
+      cashflow: [],
+      budgets: [],
+      debts: [],
+      goals: [],
+    });
+
+    render(
+      <AuthProvider>
+        <MemoryRouter initialEntries={['/dashboard']}>
+          <AppRoutes />
+        </MemoryRouter>
+      </AuthProvider>
+    );
+
+    await waitFor(() => {
+      expect(screen.getByText(/Monthly Income/i)).toBeInTheDocument();
+    });
+    expect(screen.getByText(/Across 0 active categories/i)).toBeInTheDocument();
+    expect(
+      screen.getByText(/No expenses recorded yet\. Add an expense transaction to see your category breakdown\./i)
+    ).toBeInTheDocument();
+    expect(screen.getAllByText('₹0.00').length).toBeGreaterThanOrEqual(2);
   });
 
   it('derives 6-month cashflow totals from transactions when overview cashflow is empty', async () => {
@@ -163,6 +214,6 @@ describe('Dashboard loading & error handling', () => {
     });
     expect(screen.getByText('Nov')).toBeInTheDocument();
     expect(screen.getByText('Dec')).toBeInTheDocument();
-    expect(screen.getByText(/\+110%/i)).toBeInTheDocument();
+    expect(screen.getByText(/\+10%/i)).toBeInTheDocument();
   });
 });

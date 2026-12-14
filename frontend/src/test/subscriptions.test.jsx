@@ -4,7 +4,7 @@ import { MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AppRoutes } from '../App';
 import { AuthProvider } from '../context/AuthContext';
-import { subscriptionsApi } from '../services/apiClient';
+import { planningApi, subscriptionsApi, transactionsApi } from '../services/apiClient';
 
 function renderSubscriptionsRoute() {
   localStorage.setItem('finwise_token', 'mock-token');
@@ -236,5 +236,161 @@ describe('Subscriptions page loading & error handling', () => {
     await user.click(screen.getByRole('button', { name: /Needs Attention/i }));
     expect(screen.getByText('Adobe Creative Cloud')).toBeInTheDocument();
     expect(screen.queryByText('GitHub Copilot')).not.toBeInTheDocument();
+  });
+
+  it('formats subscription costs and AI insights in the user currency and updates sidebar badge count', async () => {
+    const user = userEvent.setup();
+    localStorage.setItem('finwise_token', 'mock-token');
+    localStorage.setItem(
+      'finwise_user',
+      JSON.stringify({
+        id: 'usr_101',
+        name: 'Aarav Sharma',
+        email: 'aarav@finwise.ai',
+        settings: { currency: 'INR' },
+      })
+    );
+
+    render(
+      <AuthProvider>
+        <MemoryRouter initialEntries={['/subscriptions']}>
+          <AppRoutes />
+        </MemoryRouter>
+      </AuthProvider>
+    );
+
+    await waitFor(() => {
+      expect(screen.getByText('Adobe Creative Cloud')).toBeInTheDocument();
+    });
+    expect(screen.getByText(/Cancelling saves ₹719\.88\/year\./i)).toBeInTheDocument();
+
+    const subLink = screen.getByRole('link', { name: /Subscriptions/i });
+    expect(subLink).toHaveTextContent('5');
+
+    await user.click(screen.getByRole('button', { name: /Cancel Adobe Creative Cloud/i }));
+
+    await waitFor(() => {
+      expect(subLink).toHaveTextContent('4');
+    });
+  });
+
+  it('creates an unpaid subscription without creating an expense, marks it as paid once, advances renewal, handles failures cleanly, and hides Mark as Paid when cancelled', async () => {
+    const user = userEvent.setup();
+    vi.spyOn(planningApi, 'getOverview').mockResolvedValue({
+      budgets: [{ id: 'b1', category: 'Entertainment', limit: 1000, spent: 0 }],
+      debts: [],
+      goals: [],
+    });
+
+    const initialTxs = await transactionsApi.list();
+    renderSubscriptionsRoute();
+
+    await waitFor(() => {
+      expect(screen.getByText('Adobe Creative Cloud')).toBeInTheDocument();
+    });
+
+    // 1. Add a new quarterly subscription — should NOT add an expense yet
+    await user.click(screen.getByRole('button', { name: /Add Subscription/i }));
+    await user.type(screen.getByLabelText(/Service Name/i), 'Hotstar');
+    await user.clear(screen.getByLabelText(/Category/i));
+    await user.type(screen.getByLabelText(/Category/i), 'entertainment');
+    await user.type(screen.getByLabelText(/Billing Amount/i), '899');
+    await user.selectOptions(screen.getByLabelText(/Billing Cycle/i), 'quarterly');
+    await user.click(screen.getByRole('button', { name: /Save Subscription/i }));
+
+    await waitFor(() => {
+      expect(screen.getByText('Hotstar')).toBeInTheDocument();
+    });
+    expect((await transactionsApi.list()).length).toBe(initialTxs.length);
+
+    // 2. Simulate failed payment request, duplicate click protection, then clean retry
+    let resolveMarkPaid;
+    const markPaidSpy = vi
+      .spyOn(subscriptionsApi, 'markPaid')
+      .mockRejectedValueOnce(new Error('Transaction gateway timeout'))
+      .mockImplementationOnce(
+        () =>
+          new Promise((resolve) => {
+            resolveMarkPaid = () =>
+              resolve({
+                subscription: {
+                  id: 'sub_hotstar',
+                  name: 'Hotstar',
+                  category: 'Entertainment',
+                  amount: 899,
+                  billingCycle: 'quarterly',
+                  lastChargedDate: '2026-12-14',
+                  nextRenewalDate: '2027-03-14',
+                  status: 'active',
+                },
+                transaction: { id: 'tx_1', amount: 899, category: 'Entertainment' },
+              });
+          })
+      );
+
+    const payBtn = screen.getByRole('button', { name: /Mark Hotstar as paid/i });
+    await user.click(payBtn);
+
+    await waitFor(() => {
+      expect(screen.getByRole('alert')).toHaveTextContent(/Transaction gateway timeout/i);
+    });
+
+    // Double-click after failure only fires one pending call
+    await user.click(payBtn);
+    await user.click(payBtn);
+    expect(markPaidSpy).toHaveBeenCalledTimes(2);
+
+    resolveMarkPaid();
+    await waitFor(() => {
+      expect(screen.getByText(/Payment of \$899\.00 recorded for "Hotstar"/i)).toBeInTheDocument();
+    });
+
+    markPaidSpy.mockRestore();
+
+    // 3. Cancelled subscriptions must not have Mark as Paid
+    await user.click(screen.getByRole('button', { name: /Cancel Adobe Creative Cloud/i }));
+    await waitFor(() => {
+      expect(
+        screen.queryByRole('button', { name: /Mark Adobe Creative Cloud as paid/i })
+      ).not.toBeInTheDocument();
+    });
+  });
+
+  it('prevents duplicate transactions on Mark as Paid retry if transaction was created before subscription update failed', async () => {
+    vi.spyOn(transactionsApi, 'list').mockResolvedValue([
+      {
+        id: 'tx_already',
+        type: 'expense',
+        merchant: 'Netflix',
+        category: 'Entertainment',
+        amount: 499,
+        date: '2026-12-14',
+        notes: 'Subscription payment (monthly) [sub:sub_nx:2026-12-14]',
+      },
+    ]);
+    const createTxSpy = vi.spyOn(transactionsApi, 'create');
+    const updateSubSpy = vi.spyOn(subscriptionsApi, 'update').mockResolvedValue({
+      id: 'sub_nx',
+      name: 'Netflix',
+      category: 'Entertainment',
+      amount: 499,
+      billingCycle: 'monthly',
+      lastChargedDate: '2026-12-14',
+      nextRenewalDate: '2027-01-14',
+      status: 'active',
+    });
+
+    const origEnv = import.meta.env.VITE_USE_MOCKS;
+    expect(origEnv).toBe('true');
+    // Test mock-mode deduplication via actual mock store too
+    await subscriptionsApi.markPaid('sub_01', { paymentDate: '2026-12-14' });
+    const txsAfterFirst = await transactionsApi.list();
+    await expect(subscriptionsApi.markPaid('sub_01', { paymentDate: '2026-12-14' })).rejects.toThrow(
+      /already been marked as paid/i
+    );
+    const txsAfterSecond = await transactionsApi.list();
+    expect(txsAfterSecond.length).toBe(txsAfterFirst.length);
+    expect(createTxSpy).not.toHaveBeenCalled();
+    updateSubSpy.mockRestore();
   });
 });

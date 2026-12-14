@@ -326,4 +326,38 @@ describe('Planning page loading & error handling', () => {
     });
     expect(screen.getByText(/Remaining: \$1,000/i)).toBeInTheDocument();
   });
+
+  it('displays budget remaining amounts, supports custom goal contributions with validation, and handles zero-target goals safely', async () => {
+    const user = userEvent.setup();
+    renderPlanningRoute();
+
+    await waitFor(() => {
+      expect(screen.getByText('Groceries')).toBeInTheDocument();
+    });
+
+    // Groceries budget: Limit $550, Spent $390 -> Remaining $160.00
+    expect(screen.getByText(/Remaining: \$160\.00/i)).toBeInTheDocument();
+
+    // Contribute custom amount to 6-Month Emergency Fund ($10,850 / $15,000)
+    await user.click(screen.getByRole('button', { name: /Contribute to 6-Month Emergency Fund/i }));
+    const contribInput = screen.getByLabelText(/Contribution Amount \(\$\)/i);
+
+    await user.clear(contribInput);
+    await user.type(contribInput, '0');
+    await user.click(screen.getByRole('button', { name: /Add Contribution/i }));
+    expect(screen.getByText(/Contribution amount must be greater than 0\./i)).toBeInTheDocument();
+
+    await user.clear(contribInput);
+    await user.type(contribInput, '5000');
+    await user.click(screen.getByRole('button', { name: /Add Contribution/i }));
+    expect(screen.getByText(/Contribution cannot exceed the remaining target/i)).toBeInTheDocument();
+
+    await user.clear(contribInput);
+    await user.type(contribInput, '1000');
+    await user.click(screen.getByRole('button', { name: /Add Contribution/i }));
+
+    await waitFor(() => {
+      expect(screen.getByText(/\$11,850 \/ \$15,000/i)).toBeInTheDocument();
+    });
+  });
 });

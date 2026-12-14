@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { AlertCircle, Plus, RotateCcw, Search, Trash2, Upload } from 'lucide-react';
-import { transactionsApi } from '../services/apiClient';
-import { calculateTransactionSummary } from '../utils/finance';
-import { formatDate, formatExactCurrency } from '../utils/formatters';
+import { AlertCircle, Pencil, Plus, RotateCcw, Search, Trash2, Upload } from 'lucide-react';
+import { useAuth } from '../context/AuthContext';
+import { planningApi, transactionsApi } from '../services/apiClient';
+import { calculateTransactionSummary, getLocalDateString } from '../utils/finance';
+import { formatDate, formatExactCurrency, getCurrencySymbol } from '../utils/formatters';
 
 const CATEGORIES = [
   'Groceries',
@@ -17,7 +18,7 @@ const CATEGORIES = [
 
 function createEmptyForm() {
   return {
-    date: new Date().toISOString().slice(0, 10),
+    date: getLocalDateString(),
     merchant: '',
     category: 'Groceries',
     type: 'expense',
@@ -136,7 +137,7 @@ export function parseCsvTransactions(text) {
     const merchant = readCell(colIdx.merchant);
     const category = readCell(colIdx.category);
     const rawType = readCell(colIdx.type).toLowerCase();
-    const rawAmount = readCell(colIdx.amount).replace(/[$,\s]/g, '');
+    const rawAmount = readCell(colIdx.amount).replace(/[$₹€£,\s]/g, '');
     const parsedAmount = Number(rawAmount);
     const notes = readCell(colIdx.notes);
 
@@ -146,7 +147,7 @@ export function parseCsvTransactions(text) {
     }
 
     rows.push({
-      date: date || new Date().toISOString().slice(0, 10),
+      date: date || getLocalDateString(),
       merchant,
       category: category || 'Uncategorized',
       type: rawType === 'income' ? 'income' : 'expense',
@@ -167,13 +168,17 @@ export function parseCsvTransactions(text) {
 }
 
 export default function TransactionsPage() {
+  const { currency } = useAuth();
+  const currencySymbol = getCurrencySymbol(currency);
   const [transactions, setTransactions] = useState([]);
+  const [budgetCategories, setBudgetCategories] = useState([]);
   const [loadingList, setLoadingList] = useState(true);
   const [loadError, setLoadError] = useState('');
 
   const [search, setSearch] = useState('');
   const [typeFilter, setTypeFilter] = useState('all');
   const [showModal, setShowModal] = useState(false);
+  const [editingTx, setEditingTx] = useState(null);
 
   const [submitting, setSubmitting] = useState(false);
   const [formError, setFormError] = useState('');
@@ -201,9 +206,16 @@ export default function TransactionsPage() {
     setLoadingList(true);
     setLoadError('');
     try {
-      const items = await transactionsApi.list();
+      const [items, overview] = await Promise.all([
+        transactionsApi.list(),
+        planningApi.getOverview().catch(() => ({ budgets: [] })),
+      ]);
       if (mountedRef.current) {
         setTransactions(items || []);
+        const bCats = (overview?.budgets || [])
+          .map((b) => String(b?.category || '').trim())
+          .filter(Boolean);
+        setBudgetCategories(Array.from(new Set(bCats)));
       }
     } catch (err) {
       if (mountedRef.current) {
@@ -226,8 +238,8 @@ export default function TransactionsPage() {
       if (!search.trim()) return true;
       const q = search.toLowerCase();
       return (
-        tx.merchant.toLowerCase().includes(q) ||
-        tx.category.toLowerCase().includes(q) ||
+        (tx.merchant || '').toLowerCase().includes(q) ||
+        (tx.category || '').toLowerCase().includes(q) ||
         (tx.notes || '').toLowerCase().includes(q)
       );
     });
@@ -235,25 +247,71 @@ export default function TransactionsPage() {
 
   const totals = useMemo(() => calculateTransactionSummary(filtered), [filtered]);
 
+  const categoryOptions = useMemo(() => {
+    const merged = [...budgetCategories, ...CATEGORIES];
+    const seen = new Set();
+    return merged.filter((cat) => {
+      const key = cat.toLowerCase();
+      if (seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    });
+  }, [budgetCategories]);
+
   const openAddModal = () => {
     setFormError('');
+    setEditingTx(null);
+    setForm(createEmptyForm());
+    setShowModal(true);
+  };
+
+  const openEditModal = (tx) => {
+    setFormError('');
+    setEditingTx(tx);
+    setForm({
+      date: tx.date || getLocalDateString(),
+      merchant: tx.merchant || '',
+      category: tx.category || 'Groceries',
+      type: tx.type === 'income' ? 'income' : 'expense',
+      amount: tx.amount !== undefined && tx.amount !== null ? String(tx.amount) : '',
+      notes: tx.notes || '',
+    });
     setShowModal(true);
   };
 
   const closeAddModal = () => {
     if (submittingRef.current) return;
     setFormError('');
+    setEditingTx(null);
     setShowModal(false);
   };
 
-  const handleAdd = async (e) => {
+  const resolveExactCategory = (rawCategory) => {
+    const trimmed = String(rawCategory || '').trim();
+    if (!trimmed) return '';
+    const matchingBudgetCat = budgetCategories.find(
+      (bCat) => bCat.toLowerCase() === trimmed.toLowerCase()
+    );
+    return matchingBudgetCat || trimmed;
+  };
+
+  const handleSaveTransaction = async (e) => {
     e.preventDefault();
     if (submittingRef.current) return;
 
     const trimmedMerchant = form.merchant.trim();
+    const resolvedCategory = resolveExactCategory(form.category);
     const numericAmount = Number(form.amount);
     if (!trimmedMerchant) {
       setFormError('Please enter a merchant or income source.');
+      return;
+    }
+    if (!resolvedCategory) {
+      setFormError('Please enter a category.');
+      return;
+    }
+    if (!form.date) {
+      setFormError('Please select a transaction date.');
       return;
     }
     if (!Number.isFinite(numericAmount) || numericAmount <= 0) {
@@ -267,12 +325,21 @@ export default function TransactionsPage() {
     setActionError('');
 
     try {
-      const created = await transactionsApi.create({
+      const payload = {
         ...form,
         merchant: trimmedMerchant,
-      });
-      if (!mountedRef.current) return;
-      setTransactions((prev) => [created, ...prev]);
+        category: resolvedCategory,
+      };
+      if (editingTx) {
+        const updated = await transactionsApi.update(editingTx.id, payload);
+        if (!mountedRef.current) return;
+        setTransactions((prev) => prev.map((tx) => (tx.id === editingTx.id ? updated : tx)));
+      } else {
+        const created = await transactionsApi.create(payload);
+        if (!mountedRef.current) return;
+        setTransactions((prev) => [created, ...prev]);
+      }
+      setEditingTx(null);
       setShowModal(false);
       setForm(createEmptyForm());
     } catch (err) {
@@ -332,7 +399,11 @@ export default function TransactionsPage() {
         return;
       }
 
-      const result = await transactionsApi.importCsv(rows);
+      const resolvedRows = rows.map((row) => ({
+        ...row,
+        category: resolveExactCategory(row.category) || 'Uncategorized',
+      }));
+      const result = await transactionsApi.importCsv(resolvedRows);
       if (!mountedRef.current) return;
       if (result?.items) {
         setTransactions((prev) => [...result.items, ...prev]);
@@ -366,19 +437,20 @@ export default function TransactionsPage() {
             className="tabular-nums"
             style={{ fontSize: 24, fontWeight: 800, color: 'var(--color-success)', marginTop: 6 }}
           >
-            +{formatExactCurrency(totals.income)}
+            +{formatExactCurrency(totals.income, currency)}
           </div>
         </div>
         <div className="card">
           <div style={{ fontSize: 13, color: 'var(--text-muted)' }}>Filtered Expenses</div>
           <div className="tabular-nums" style={{ fontSize: 24, fontWeight: 800, marginTop: 6 }}>
-            -{formatExactCurrency(totals.expenses)}
+            {totals.expenses > 0 ? '-' : ''}
+            {formatExactCurrency(totals.expenses, currency)}
           </div>
         </div>
         <div className="card">
           <div style={{ fontSize: 13, color: 'var(--text-muted)' }}>Net Cashflow</div>
           <div className="tabular-nums" style={{ fontSize: 24, fontWeight: 800, marginTop: 6 }}>
-            {formatExactCurrency(totals.net)}
+            {formatExactCurrency(totals.net, currency)}
           </div>
         </div>
       </section>
@@ -426,8 +498,18 @@ export default function TransactionsPage() {
       )}
 
       {importNotice && (
-        <div className="alert-banner alert-ai">
+        <div
+          className="alert-banner alert-ai"
+          style={{ alignItems: 'center', justifyContent: 'space-between' }}
+        >
           <span>{importNotice}</span>
+          <button
+            type="button"
+            className="btn btn-ghost btn-sm"
+            onClick={() => setImportNotice('')}
+          >
+            Dismiss
+          </button>
         </div>
       )}
 
@@ -511,7 +593,7 @@ export default function TransactionsPage() {
                   <th>Category</th>
                   <th>Type</th>
                   <th style={{ textAlign: 'right' }}>Amount</th>
-                  <th style={{ textAlign: 'right' }}>Delete</th>
+                  <th style={{ textAlign: 'right' }}>Actions</th>
                 </tr>
               </thead>
               <tbody>
@@ -547,18 +629,29 @@ export default function TransactionsPage() {
                         }}
                       >
                         {tx.type === 'income' ? '+' : '-'}
-                        {formatExactCurrency(tx.amount)}
+                        {formatExactCurrency(tx.amount, currency)}
                       </td>
-                      <td style={{ textAlign: 'right' }}>
-                        <button
-                          type="button"
-                          className="btn btn-ghost btn-sm"
-                          aria-label={`Delete ${tx.merchant}`}
-                          onClick={() => handleDelete(tx.id)}
-                          disabled={isDeleting}
-                        >
-                          <Trash2 size={14} aria-hidden="true" />
-                        </button>
+                      <td style={{ textAlign: 'right', whiteSpace: 'nowrap' }}>
+                        <div style={{ display: 'inline-flex', gap: 4 }}>
+                          <button
+                            type="button"
+                            className="btn btn-ghost btn-sm"
+                            aria-label={`Edit ${tx.merchant}`}
+                            onClick={() => openEditModal(tx)}
+                            disabled={isDeleting}
+                          >
+                            <Pencil size={14} aria-hidden="true" />
+                          </button>
+                          <button
+                            type="button"
+                            className="btn btn-ghost btn-sm"
+                            aria-label={`Delete ${tx.merchant}`}
+                            onClick={() => handleDelete(tx.id)}
+                            disabled={isDeleting}
+                          >
+                            <Trash2 size={14} aria-hidden="true" />
+                          </button>
+                        </div>
                       </td>
                     </tr>
                   );
@@ -577,10 +670,15 @@ export default function TransactionsPage() {
       </div>
 
       {showModal && (
-        <div className="modal-backdrop" role="dialog" aria-modal="true" aria-label="Add Transaction">
+        <div
+          className="modal-backdrop"
+          role="dialog"
+          aria-modal="true"
+          aria-label={editingTx ? 'Edit Transaction' : 'Add Transaction'}
+        >
           <div className="modal-card">
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-              <h2 className="card-title">Add Transaction</h2>
+              <h2 className="card-title">{editingTx ? 'Edit Transaction' : 'Add Transaction'}</h2>
               <button
                 type="button"
                 className="btn btn-ghost btn-sm"
@@ -598,7 +696,11 @@ export default function TransactionsPage() {
               </div>
             )}
 
-            <form onSubmit={handleAdd} noValidate style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+            <form
+              onSubmit={handleSaveTransaction}
+              noValidate
+              style={{ display: 'flex', flexDirection: 'column', gap: 12 }}
+            >
               <div className="grid-2" style={{ gap: 12 }}>
                 <div className="form-group">
                   <label className="form-label" htmlFor="tx-type">
@@ -608,7 +710,16 @@ export default function TransactionsPage() {
                     id="tx-type"
                     className="select"
                     value={form.type}
-                    onChange={(e) => setForm({ ...form, type: e.target.value })}
+                    onChange={(e) => {
+                      const nextType = e.target.value;
+                      let nextCategory = form.category;
+                      if (nextType === 'income' && form.category === 'Groceries') {
+                        nextCategory = 'Salary';
+                      } else if (nextType === 'expense' && (form.category === 'Salary' || form.category === 'Freelance')) {
+                        nextCategory = 'Groceries';
+                      }
+                      setForm({ ...form, type: nextType, category: nextCategory });
+                    }}
                     disabled={submitting}
                   >
                     <option value="expense">Expense</option>
@@ -652,24 +763,26 @@ export default function TransactionsPage() {
                   <label className="form-label" htmlFor="tx-category">
                     Category
                   </label>
-                  <select
+                  <input
                     id="tx-category"
-                    className="select"
+                    list="tx-category-list"
+                    className="input"
+                    placeholder="e.g. Groceries"
                     value={form.category}
                     onChange={(e) => setForm({ ...form, category: e.target.value })}
                     disabled={submitting}
-                  >
-                    {CATEGORIES.map((cat) => (
-                      <option key={cat} value={cat}>
-                        {cat}
-                      </option>
+                    required
+                  />
+                  <datalist id="tx-category-list">
+                    {categoryOptions.map((cat) => (
+                      <option key={cat} value={cat} />
                     ))}
-                  </select>
+                  </datalist>
                 </div>
 
                 <div className="form-group">
                   <label className="form-label" htmlFor="tx-amount">
-                    Amount ($)
+                    Amount ({currencySymbol})
                   </label>
                   <input
                     id="tx-amount"

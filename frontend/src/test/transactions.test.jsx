@@ -265,4 +265,23 @@ describe('Transactions page loading & error handling', () => {
       screen.getByText(/Imported 1 transactions from december\.csv \(1 malformed row skipped\)\./i)
     ).toBeInTheDocument();
   });
+
+  it('edits an existing transaction and reflects the updated amount and category', async () => {
+    const user = userEvent.setup();
+    renderTransactionsRoute();
+
+    await waitFor(() => {
+      expect(screen.getByText('Whole Foods Market')).toBeInTheDocument();
+    });
+
+    await user.click(screen.getByRole('button', { name: /Edit Whole Foods Market/i }));
+    const amountInput = screen.getByLabelText(/Amount \(\$\)/i);
+    await user.clear(amountInput);
+    await user.type(amountInput, '200.00');
+    await user.click(screen.getByRole('button', { name: /Save Entry/i }));
+
+    await waitFor(() => {
+      expect(screen.getByText(/-\$200\.00/)).toBeInTheDocument();
+    });
+  });
 });

@@ -6,11 +6,13 @@ import {
   MONTHLY_CASHFLOW,
 } from '../services/mockData';
 import {
+  advanceDateByCycle,
   buildMonthlyCashflow,
   calculateIncomeChangePct,
   calculateSubscriptionSummary,
   calculateTransactionSummary,
   deriveCashflowFromTransactions,
+  isSubscriptionPaidForCurrentCycle,
 } from '../utils/finance';
 
 describe('Financial calculations & mock data consistency', () => {
@@ -82,5 +84,44 @@ describe('Financial calculations & mock data consistency', () => {
     expect(derived[3]).toEqual({ month: 'Oct', income: 4000, expenses: 1500.25 });
     expect(derived[4]).toEqual({ month: 'Nov', income: 0, expenses: 0 });
     expect(derived[5]).toEqual({ month: 'Dec', income: 5400, expenses: 1200.5 });
+  });
+
+  it('normalizes yearly, quarterly, and weekly subscription cycles to monthly spend and ignores cancelled plans', () => {
+    const subs = calculateSubscriptionSummary([
+      { id: 's1', amount: 1200, billingCycle: 'yearly', status: 'active' },
+      { id: 's2', amount: 300, billingCycle: 'quarterly', status: 'unused' },
+      { id: 's3', amount: 500, billingCycle: 'monthly', status: 'cancelled' },
+    ]);
+    expect(subs.activeCount).toBe(2);
+    expect(subs.monthlySpend).toBe(200);
+    expect(subs.unusedSavings).toBe(100);
+    expect(subs.annualPotentialSavings).toBe(1200);
+  });
+
+  it('advances renewal dates across weekly, biweekly, monthly (clamped), quarterly, and yearly cycles', () => {
+    expect(advanceDateByCycle('2026-12-01', 'weekly')).toBe('2026-12-08');
+    expect(advanceDateByCycle('2026-12-01', 'biweekly')).toBe('2026-12-15');
+    expect(advanceDateByCycle('2027-01-31', 'monthly')).toBe('2027-02-28');
+    expect(advanceDateByCycle('2026-12-14', 'quarterly')).toBe('2027-03-14');
+    expect(advanceDateByCycle('2026-12-14', 'yearly')).toBe('2027-12-14');
+
+    expect(
+      isSubscriptionPaidForCurrentCycle(
+        { status: 'active', billingCycle: 'monthly', lastChargedDate: '2026-12-14', nextRenewalDate: '2027-01-14' },
+        '2026-12-14'
+      )
+    ).toBe(true);
+    expect(
+      isSubscriptionPaidForCurrentCycle(
+        { status: 'active', billingCycle: 'monthly', lastChargedDate: '2026-11-14', nextRenewalDate: '2026-12-14' },
+        '2026-12-14'
+      )
+    ).toBe(false);
+    expect(
+      isSubscriptionPaidForCurrentCycle(
+        { status: 'cancelled', billingCycle: 'monthly', lastChargedDate: '2026-12-14', nextRenewalDate: '2027-01-14' },
+        '2026-12-14'
+      )
+    ).toBe(false);
   });
 });

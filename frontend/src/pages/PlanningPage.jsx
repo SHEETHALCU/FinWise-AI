@@ -3,15 +3,33 @@ import {
   AlertCircle,
   CheckCircle2,
   Landmark,
+  Pencil,
   Plus,
   RotateCcw,
   Sparkles,
   Target,
+  Trash2,
   TrendingUp,
   Wallet,
 } from 'lucide-react';
+import { useAuth } from '../context/AuthContext';
 import { planningApi } from '../services/apiClient';
-import { formatCurrency, formatDate, formatExactCurrency } from '../utils/formatters';
+import { getLocalDateString } from '../utils/finance';
+import {
+  formatCurrency,
+  formatDate,
+  formatExactCurrency,
+  getCurrencySymbol,
+} from '../utils/formatters';
+
+const BUDGET_CATEGORY_SUGGESTIONS = [
+  'Groceries',
+  'Dining',
+  'Subscriptions',
+  'Housing',
+  'Transport',
+  'Utilities',
+];
 
 function createEmptyGoalForm() {
   return {
@@ -31,11 +49,13 @@ function createEmptyDebtForm() {
     originalAmount: '',
     apr: '',
     minimumPayment: '',
-    dueDate: new Date().toISOString().slice(0, 10),
+    dueDate: getLocalDateString(),
   };
 }
 
 export default function PlanningPage() {
+  const { currency } = useAuth();
+  const currencySymbol = getCurrencySymbol(currency);
   const [budgets, setBudgets] = useState([]);
   const [debts, setDebts] = useState([]);
   const [goals, setGoals] = useState([]);
@@ -44,19 +64,27 @@ export default function PlanningPage() {
 
   // Budget modal
   const [showBudgetModal, setShowBudgetModal] = useState(false);
+  const [editingBudget, setEditingBudget] = useState(null);
   const [budgetForm, setBudgetForm] = useState({ category: '', limit: '' });
   const [creatingBudget, setCreatingBudget] = useState(false);
   const [budgetError, setBudgetError] = useState('');
 
-  // Goal modal & boost state
+  // Goal modal, contribute modal & boost state
   const [showGoalModal, setShowGoalModal] = useState(false);
+  const [editingGoal, setEditingGoal] = useState(null);
   const [goalForm, setGoalForm] = useState(createEmptyGoalForm);
   const [creatingGoal, setCreatingGoal] = useState(false);
   const [goalError, setGoalError] = useState('');
   const [boostingGoalIds, setBoostingGoalIds] = useState({});
 
+  const [contributingGoal, setContributingGoal] = useState(null);
+  const [contributionAmount, setContributionAmount] = useState('');
+  const [recordingContribution, setRecordingContribution] = useState(false);
+  const [contributionError, setContributionError] = useState('');
+
   // Debt modal & log payment modal
   const [showDebtModal, setShowDebtModal] = useState(false);
+  const [editingDebt, setEditingDebt] = useState(null);
   const [debtForm, setDebtForm] = useState(createEmptyDebtForm);
   const [creatingDebt, setCreatingDebt] = useState(false);
   const [debtError, setDebtError] = useState('');
@@ -75,6 +103,7 @@ export default function PlanningPage() {
   const creatingGoalRef = useRef(false);
   const creatingDebtRef = useRef(false);
   const recordingPaymentRef = useRef(false);
+  const recordingContributionRef = useRef(false);
   const boostingGoalRef = useRef(new Set());
 
   useEffect(() => {
@@ -115,34 +144,105 @@ export default function PlanningPage() {
 
   const openBudgetModal = () => {
     setBudgetError('');
+    setEditingBudget(null);
+    setBudgetForm({ category: '', limit: '' });
+    setShowBudgetModal(true);
+  };
+
+  const openEditBudgetModal = (budget) => {
+    setBudgetError('');
+    setEditingBudget(budget);
+    setBudgetForm({
+      category: budget.category || '',
+      limit: budget.limit !== undefined && budget.limit !== null ? String(budget.limit) : '',
+    });
     setShowBudgetModal(true);
   };
 
   const closeBudgetModal = () => {
     if (creatingBudgetRef.current) return;
     setBudgetError('');
+    setEditingBudget(null);
     setShowBudgetModal(false);
   };
 
   const openGoalModal = () => {
     setGoalError('');
+    setEditingGoal(null);
+    setGoalForm(createEmptyGoalForm());
+    setShowGoalModal(true);
+  };
+
+  const openEditGoalModal = (goal) => {
+    setGoalError('');
+    setEditingGoal(goal);
+    setGoalForm({
+      name: goal.name || '',
+      targetAmount: goal.targetAmount !== undefined && goal.targetAmount !== null ? String(goal.targetAmount) : '',
+      currentAmount: goal.currentAmount !== undefined && goal.currentAmount !== null ? String(goal.currentAmount) : '0',
+      monthlyContribution:
+        goal.monthlyContribution !== undefined && goal.monthlyContribution !== null
+          ? String(goal.monthlyContribution)
+          : '0',
+      targetDate: goal.targetDate || '',
+    });
     setShowGoalModal(true);
   };
 
   const closeGoalModal = () => {
     if (creatingGoalRef.current) return;
     setGoalError('');
+    setEditingGoal(null);
     setShowGoalModal(false);
+  };
+
+  const openContributionModal = (goal) => {
+    setContributionError('');
+    setContributingGoal(goal);
+    const remaining = Math.max(0, (Number(goal.targetAmount) || 0) - (Number(goal.currentAmount) || 0));
+    const defaultAmt = Math.min(remaining, Number(goal.monthlyContribution) || 100);
+    setContributionAmount(defaultAmt > 0 ? String(defaultAmt) : '');
+  };
+
+  const closeContributionModal = () => {
+    if (recordingContributionRef.current) return;
+    setContributionError('');
+    setContributingGoal(null);
+    setContributionAmount('');
   };
 
   const openDebtModal = () => {
     setDebtError('');
+    setEditingDebt(null);
+    setDebtForm(createEmptyDebtForm());
+    setShowDebtModal(true);
+  };
+
+  const openEditDebtModal = (debt) => {
+    setDebtError('');
+    setEditingDebt(debt);
+    setDebtForm({
+      name: debt.name || '',
+      lender: debt.lender || '',
+      balance: debt.balance !== undefined && debt.balance !== null ? String(debt.balance) : '0',
+      originalAmount:
+        debt.originalAmount !== undefined && debt.originalAmount !== null
+          ? String(debt.originalAmount)
+          : '',
+      apr: debt.apr !== undefined && debt.apr !== null ? String(debt.apr) : '0',
+      minimumPayment:
+        debt.minimumPayment !== undefined && debt.minimumPayment !== null
+          ? String(debt.minimumPayment)
+          : '0',
+      dueDate: debt.dueDate || getLocalDateString(),
+    });
     setShowDebtModal(true);
   };
 
   const closeDebtModal = () => {
     if (creatingDebtRef.current) return;
     setDebtError('');
+    setEditingDebt(null);
     setShowDebtModal(false);
   };
 
@@ -163,7 +263,7 @@ export default function PlanningPage() {
     setPaymentAmount('');
   };
 
-  const handleCreateBudget = async (e) => {
+  const handleSaveBudget = async (e) => {
     e.preventDefault();
     if (creatingBudgetRef.current) return;
 
@@ -173,8 +273,8 @@ export default function PlanningPage() {
       setBudgetError('Please enter a budget category.');
       return;
     }
-    if (!Number.isFinite(limit) || limit < 10) {
-      setBudgetError('Monthly limit must be at least $10.');
+    if (!Number.isFinite(limit) || limit <= 0) {
+      setBudgetError('Monthly limit must be greater than 0.');
       return;
     }
 
@@ -185,15 +285,28 @@ export default function PlanningPage() {
     setActionSuccess('');
 
     try {
-      const created = await planningApi.createBudget({ category, limit });
-      if (!mountedRef.current) return;
-      setBudgets((prev) => [...prev, created]);
+      if (editingBudget) {
+        const updated = await planningApi.updateBudget(editingBudget.id, {
+          category,
+          limit,
+          periodKey: editingBudget.periodKey,
+          period: editingBudget.period,
+        });
+        if (!mountedRef.current) return;
+        setBudgets((prev) => prev.map((b) => (b.id === editingBudget.id ? updated : b)));
+        setActionSuccess(`Budget "${updated.category}" updated.`);
+      } else {
+        const created = await planningApi.createBudget({ category, limit });
+        if (!mountedRef.current) return;
+        setBudgets((prev) => [...prev, created]);
+        setActionSuccess(`Budget "${created.category}" added.`);
+      }
       setBudgetForm({ category: '', limit: '' });
+      setEditingBudget(null);
       setShowBudgetModal(false);
-      setActionSuccess(`Budget "${created.category}" added.`);
     } catch (err) {
       if (mountedRef.current) {
-        setBudgetError(err?.message || 'Unable to create budget. Please try again.');
+        setBudgetError(err?.message || 'Unable to save budget. Please try again.');
       }
     } finally {
       creatingBudgetRef.current = false;
@@ -203,7 +316,7 @@ export default function PlanningPage() {
     }
   };
 
-  const handleCreateGoal = async (e) => {
+  const handleSaveGoal = async (e) => {
     e.preventDefault();
     if (creatingGoalRef.current) return;
 
@@ -225,6 +338,10 @@ export default function PlanningPage() {
       setGoalError('Current saved amount cannot be negative.');
       return;
     }
+    if (currentAmount > targetAmount) {
+      setGoalError('Current saved amount cannot exceed the target amount.');
+      return;
+    }
     if (!Number.isFinite(monthlyContribution) || monthlyContribution < 0) {
       setGoalError('Monthly contribution cannot be negative.');
       return;
@@ -241,21 +358,30 @@ export default function PlanningPage() {
     setActionSuccess('');
 
     try {
-      const created = await planningApi.createGoal({
+      const payload = {
         name,
         targetAmount,
         currentAmount,
         monthlyContribution,
         targetDate: goalForm.targetDate,
-      });
-      if (!mountedRef.current) return;
-      setGoals((prev) => [...prev, created]);
+      };
+      if (editingGoal) {
+        const updated = await planningApi.updateGoal(editingGoal.id, payload);
+        if (!mountedRef.current) return;
+        setGoals((prev) => prev.map((g) => (g.id === editingGoal.id ? updated : g)));
+        setActionSuccess(`Goal "${updated.name}" updated.`);
+      } else {
+        const created = await planningApi.createGoal(payload);
+        if (!mountedRef.current) return;
+        setGoals((prev) => [...prev, created]);
+        setActionSuccess(`Goal "${created.name}" created.`);
+      }
       setGoalForm(createEmptyGoalForm());
+      setEditingGoal(null);
       setShowGoalModal(false);
-      setActionSuccess(`Goal "${created.name}" created.`);
     } catch (err) {
       if (mountedRef.current) {
-        setGoalError(err?.message || 'Unable to create goal. Please try again.');
+        setGoalError(err?.message || 'Unable to save goal. Please try again.');
       }
     } finally {
       creatingGoalRef.current = false;
@@ -265,7 +391,60 @@ export default function PlanningPage() {
     }
   };
 
-  const handleCreateDebt = async (e) => {
+  const handleLogContribution = async (e) => {
+    e.preventDefault();
+    if (!contributingGoal || recordingContributionRef.current) return;
+
+    const amount = Number(contributionAmount);
+    const remainingTarget = Math.max(
+      0,
+      (Number(contributingGoal.targetAmount) || 0) - (Number(contributingGoal.currentAmount) || 0)
+    );
+    if (!Number.isFinite(amount) || amount <= 0) {
+      setContributionError('Contribution amount must be greater than 0.');
+      return;
+    }
+    if (amount > remainingTarget) {
+      setContributionError(
+        `Contribution cannot exceed the remaining target (${formatExactCurrency(remainingTarget, currency)}).`
+      );
+      return;
+    }
+
+    recordingContributionRef.current = true;
+    setRecordingContribution(true);
+    setContributionError('');
+    setActionError('');
+    setActionSuccess('');
+
+    try {
+      const updated = await planningApi.contributeGoal(
+        contributingGoal.id,
+        amount,
+        contributingGoal
+      );
+      if (!mountedRef.current) return;
+      if (updated) {
+        setGoals((prev) => prev.map((g) => (g.id === contributingGoal.id ? updated : g)));
+        setActionSuccess(
+          `Added ${formatExactCurrency(amount, currency)} contribution to "${updated.name}".`
+        );
+      }
+      setContributingGoal(null);
+      setContributionAmount('');
+    } catch (err) {
+      if (mountedRef.current) {
+        setContributionError(err?.message || 'Unable to record contribution. Please try again.');
+      }
+    } finally {
+      recordingContributionRef.current = false;
+      if (mountedRef.current) {
+        setRecordingContribution(false);
+      }
+    }
+  };
+
+  const handleSaveDebt = async (e) => {
     e.preventDefault();
     if (creatingDebtRef.current) return;
 
@@ -285,12 +464,14 @@ export default function PlanningPage() {
       setDebtError('Please enter a lender name.');
       return;
     }
-    if (!Number.isFinite(balance) || balance <= 0) {
-      setDebtError('Current balance must be greater than 0.');
+    if (!Number.isFinite(balance) || (editingDebt ? balance < 0 : balance <= 0)) {
+      setDebtError(
+        editingDebt ? 'Current balance cannot be negative.' : 'Current balance must be greater than 0.'
+      );
       return;
     }
-    if (!Number.isFinite(originalAmount) || originalAmount < balance) {
-      setDebtError('Original amount must be at least the current balance.');
+    if (!Number.isFinite(originalAmount) || originalAmount <= 0 || originalAmount < balance) {
+      setDebtError('Original amount must be positive and at least the current balance.');
       return;
     }
     if (!Number.isFinite(apr) || apr < 0 || apr > 100) {
@@ -309,7 +490,7 @@ export default function PlanningPage() {
     setActionSuccess('');
 
     try {
-      const created = await planningApi.createDebt({
+      const payload = {
         name,
         lender,
         balance,
@@ -317,15 +498,24 @@ export default function PlanningPage() {
         apr,
         minimumPayment,
         dueDate: debtForm.dueDate,
-      });
-      if (!mountedRef.current) return;
-      setDebts((prev) => [...prev, created]);
+      };
+      if (editingDebt) {
+        const updated = await planningApi.updateDebt(editingDebt.id, payload);
+        if (!mountedRef.current) return;
+        setDebts((prev) => prev.map((d) => (d.id === editingDebt.id ? updated : d)));
+        setActionSuccess(`Debt "${updated.name}" updated.`);
+      } else {
+        const created = await planningApi.createDebt(payload);
+        if (!mountedRef.current) return;
+        setDebts((prev) => [...prev, created]);
+        setActionSuccess(`Debt "${created.name}" added.`);
+      }
       setDebtForm(createEmptyDebtForm());
+      setEditingDebt(null);
       setShowDebtModal(false);
-      setActionSuccess(`Debt "${created.name}" added.`);
     } catch (err) {
       if (mountedRef.current) {
-        setDebtError(err?.message || 'Unable to add debt. Please try again.');
+        setDebtError(err?.message || 'Unable to save debt. Please try again.');
       }
     } finally {
       creatingDebtRef.current = false;
@@ -346,7 +536,7 @@ export default function PlanningPage() {
     }
     if (amount > Number(paymentDebt.balance)) {
       setPaymentError(
-        `Payment cannot exceed the remaining balance (${formatExactCurrency(paymentDebt.balance)}).`
+        `Payment cannot exceed the remaining balance (${formatExactCurrency(paymentDebt.balance, currency)}).`
       );
       return;
     }
@@ -358,12 +548,12 @@ export default function PlanningPage() {
     setActionSuccess('');
 
     try {
-      const updated = await planningApi.payDebt(paymentDebt.id, amount);
+      const updated = await planningApi.payDebt(paymentDebt.id, amount, paymentDebt);
       if (!mountedRef.current) return;
       if (updated) {
         setDebts((prev) => prev.map((d) => (d.id === paymentDebt.id ? updated : d)));
         setActionSuccess(
-          `Logged ${formatExactCurrency(amount)} payment toward "${updated.name}".`
+          `Logged ${formatExactCurrency(amount, currency)} payment toward "${updated.name}".`
         );
       }
       setPaymentDebt(null);
@@ -383,17 +573,26 @@ export default function PlanningPage() {
   const handleBoostGoal = async (goalId) => {
     if (boostingGoalRef.current.has(goalId)) return;
 
+    const existingGoal = goals.find((g) => g.id === goalId) || null;
+    if (existingGoal) {
+      const targetAmt = Number(existingGoal.targetAmount) || 0;
+      const currentAmt = Number(existingGoal.currentAmount) || 0;
+      if (targetAmt <= 0 || currentAmt >= targetAmt) return;
+    }
     boostingGoalRef.current.add(goalId);
     setBoostingGoalIds((prev) => ({ ...prev, [goalId]: true }));
     setActionError('');
     setActionSuccess('');
 
     try {
-      const updated = await planningApi.contributeGoal(goalId, 100);
+      const prevCurrent = Number(existingGoal?.currentAmount) || 0;
+      const updated = await planningApi.contributeGoal(goalId, 100, existingGoal);
       if (!mountedRef.current) return;
       if (updated) {
         setGoals((prev) => prev.map((g) => (g.id === goalId ? updated : g)));
-        setActionSuccess(`Added $100 contribution to "${updated.name}".`);
+        const delta = Math.max(0, Math.round(((Number(updated.currentAmount) || 0) - prevCurrent) * 100) / 100);
+        const addedLabel = formatExactCurrency(delta > 0 ? delta : 100, currency);
+        setActionSuccess(`Added ${addedLabel} contribution to "${updated.name}".`);
       }
     } catch (err) {
       if (mountedRef.current) {
@@ -409,6 +608,51 @@ export default function PlanningPage() {
           delete next[goalId];
           return next;
         });
+      }
+    }
+  };
+
+  const handleDeleteBudget = async (budget) => {
+    setActionError('');
+    setActionSuccess('');
+    try {
+      await planningApi.deleteBudget(budget.id);
+      if (!mountedRef.current) return;
+      setBudgets((prev) => prev.filter((b) => b.id !== budget.id));
+      setActionSuccess(`Budget "${budget.category}" deleted.`);
+    } catch (err) {
+      if (mountedRef.current) {
+        setActionError(err?.message || 'Unable to delete budget.');
+      }
+    }
+  };
+
+  const handleDeleteGoal = async (goal) => {
+    setActionError('');
+    setActionSuccess('');
+    try {
+      await planningApi.deleteGoal(goal.id);
+      if (!mountedRef.current) return;
+      setGoals((prev) => prev.filter((g) => g.id !== goal.id));
+      setActionSuccess(`Goal "${goal.name}" deleted.`);
+    } catch (err) {
+      if (mountedRef.current) {
+        setActionError(err?.message || 'Unable to delete goal.');
+      }
+    }
+  };
+
+  const handleDeleteDebt = async (debt) => {
+    setActionError('');
+    setActionSuccess('');
+    try {
+      await planningApi.deleteDebt(debt.id);
+      if (!mountedRef.current) return;
+      setDebts((prev) => prev.filter((d) => d.id !== debt.id));
+      setActionSuccess(`Debt "${debt.name}" deleted.`);
+    } catch (err) {
+      if (mountedRef.current) {
+        setActionError(err?.message || 'Unable to delete debt.');
       }
     }
   };
@@ -520,12 +764,14 @@ export default function PlanningPage() {
           ) : (
             <>All category budgets are currently within target</>
           )}
-          {recommendation.topDebt && (
+          {recommendation.topDebt ? (
             <>
               , and your <em>{recommendation.topDebt.name}</em> carries a{' '}
-              {recommendation.topDebt.apr}% APR (~{formatCurrency(recommendation.annualInterest)}/yr
+              {recommendation.topDebt.apr}% APR (~{formatCurrency(recommendation.annualInterest, currency)}/yr
               interest at current balance). Redirecting subscription savings here accelerates payoff.
             </>
+          ) : (
+            '.'
           )}
         </div>
       </div>
@@ -552,8 +798,11 @@ export default function PlanningPage() {
         ) : (
           <div className="grid-2" style={{ gap: 16 }}>
             {budgets.map((budget) => {
-              const pct = Math.round((budget.spent / Math.max(budget.limit, 1)) * 100);
-              const over = budget.spent > budget.limit;
+              const limit = Number(budget.limit) || 0;
+              const spent = Number(budget.spent) || 0;
+              const remaining = limit - spent;
+              const pct = limit > 0 ? Math.round((spent / limit) * 100) : (spent > 0 ? 100 : 0);
+              const over = spent > limit;
               const warn = !over && pct >= 85;
               const barColor = over
                 ? 'var(--color-danger)'
@@ -578,14 +827,39 @@ export default function PlanningPage() {
                       marginBottom: 8,
                     }}
                   >
-                    <strong>{budget.category}</strong>
-                    <span
-                      className={`badge ${
-                        over ? 'badge-danger' : warn ? 'badge-warning' : 'badge-success'
-                      }`}
-                    >
-                      {pct}% used
-                    </span>
+                    <div>
+                      <strong>{budget.category}</strong>
+                      {budget.period && (
+                        <div style={{ fontSize: 11, color: 'var(--text-muted)' }}>
+                          {budget.period}
+                        </div>
+                      )}
+                    </div>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
+                      <span
+                        className={`badge ${
+                          over ? 'badge-danger' : warn ? 'badge-warning' : 'badge-success'
+                        }`}
+                      >
+                        {pct}% used
+                      </span>
+                      <button
+                        type="button"
+                        className="btn btn-ghost btn-sm"
+                        onClick={() => openEditBudgetModal(budget)}
+                        aria-label={`Edit ${budget.category} budget`}
+                      >
+                        <Pencil size={13} aria-hidden="true" />
+                      </button>
+                      <button
+                        type="button"
+                        className="btn btn-ghost btn-sm"
+                        onClick={() => handleDeleteBudget(budget)}
+                        aria-label={`Delete ${budget.category} budget`}
+                      >
+                        <Trash2 size={13} aria-hidden="true" />
+                      </button>
+                    </div>
                   </div>
 
                   <div className="progress-track" style={{ marginBottom: 8 }}>
@@ -600,12 +874,24 @@ export default function PlanningPage() {
                     style={{
                       display: 'flex',
                       justifyContent: 'space-between',
+                      gap: 8,
+                      flexWrap: 'wrap',
                       fontSize: 12,
                       color: 'var(--text-secondary)',
                     }}
                   >
-                    <span>Spent: {formatExactCurrency(budget.spent)}</span>
-                    <span>Limit: {formatExactCurrency(budget.limit)}</span>
+                    <span>Spent: {formatExactCurrency(spent, currency)}</span>
+                    <span
+                      style={{
+                        color: over ? 'var(--color-danger)' : 'var(--color-success)',
+                        fontWeight: 600,
+                      }}
+                    >
+                      {over
+                        ? `Over by ${formatExactCurrency(Math.abs(remaining), currency)}`
+                        : `Remaining: ${formatExactCurrency(remaining, currency)}`}
+                    </span>
+                    <span>Limit: {formatExactCurrency(limit, currency)}</span>
                   </div>
                 </div>
               );
@@ -640,8 +926,12 @@ export default function PlanningPage() {
           ) : (
             <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
               {goals.map((goal) => {
-                const pct = Math.round((goal.currentAmount / Math.max(goal.targetAmount, 1)) * 100);
+                const targetAmt = Number(goal.targetAmount) || 0;
+                const currentAmt = Number(goal.currentAmount) || 0;
+                const pct =
+                  targetAmt > 0 ? Math.min(100, Math.round((currentAmt / targetAmt) * 100)) : 0;
                 const isBoosting = Boolean(boostingGoalIds[goal.id]);
+                const isGoalComplete = targetAmt <= 0 || currentAmt >= targetAmt;
                 return (
                   <div
                     key={goal.id}
@@ -662,16 +952,50 @@ export default function PlanningPage() {
                       }}
                     >
                       <strong>{goal.name}</strong>
-                      <button
-                        type="button"
-                        className="btn btn-secondary btn-sm"
-                        onClick={() => handleBoostGoal(goal.id)}
-                        disabled={isBoosting}
-                        aria-label={`Boost ${goal.name} by $100`}
-                      >
-                        <TrendingUp size={13} aria-hidden="true" />
-                        <span>{isBoosting ? 'Saving...' : '+$100'}</span>
-                      </button>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: 4, flexWrap: 'wrap' }}>
+                        <button
+                          type="button"
+                          className="btn btn-secondary btn-sm"
+                          onClick={() => openContributionModal(goal)}
+                          disabled={isBoosting || isGoalComplete}
+                          aria-label={`Contribute to ${goal.name}`}
+                        >
+                          <Plus size={13} aria-hidden="true" />
+                          <span>Contribute</span>
+                        </button>
+                        <button
+                          type="button"
+                          className="btn btn-secondary btn-sm"
+                          onClick={() => handleBoostGoal(goal.id)}
+                          disabled={isBoosting || isGoalComplete}
+                          aria-label={`Boost ${goal.name} by ${currencySymbol}100`}
+                        >
+                          <TrendingUp size={13} aria-hidden="true" />
+                          <span>
+                            {isBoosting
+                              ? 'Saving...'
+                              : isGoalComplete
+                              ? 'Completed'
+                              : `+${currencySymbol}100`}
+                          </span>
+                        </button>
+                        <button
+                          type="button"
+                          className="btn btn-ghost btn-sm"
+                          onClick={() => openEditGoalModal(goal)}
+                          aria-label={`Edit ${goal.name}`}
+                        >
+                          <Pencil size={13} aria-hidden="true" />
+                        </button>
+                        <button
+                          type="button"
+                          className="btn btn-ghost btn-sm"
+                          onClick={() => handleDeleteGoal(goal)}
+                          aria-label={`Delete ${goal.name}`}
+                        >
+                          <Trash2 size={13} aria-hidden="true" />
+                        </button>
+                      </div>
                     </div>
 
                     <div className="progress-track" style={{ marginBottom: 8 }}>
@@ -693,7 +1017,7 @@ export default function PlanningPage() {
                       }}
                     >
                       <span>
-                        {formatCurrency(goal.currentAmount)} / {formatCurrency(goal.targetAmount)} ({pct}%)
+                        {formatCurrency(goal.currentAmount, currency)} / {formatCurrency(goal.targetAmount, currency)} ({pct}%)
                       </span>
                       <span>Target {formatDate(goal.targetDate)}</span>
                     </div>
@@ -729,8 +1053,14 @@ export default function PlanningPage() {
           ) : (
             <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
               {debts.map((debt) => {
-                const paidPct = Math.round(
-                  ((debt.originalAmount - debt.balance) / Math.max(debt.originalAmount, 1)) * 100
+                const paidPct = Math.min(
+                  100,
+                  Math.max(
+                    0,
+                    Math.round(
+                      ((debt.originalAmount - debt.balance) / Math.max(debt.originalAmount, 1)) * 100
+                    )
+                  )
                 );
                 const isPaidOff = Number(debt.balance) <= 0;
                 return (
@@ -794,19 +1124,37 @@ export default function PlanningPage() {
                       }}
                     >
                       <span>
-                        Remaining: {formatCurrency(debt.balance)} • Min:{' '}
-                        {formatExactCurrency(debt.minimumPayment)}/mo
+                        Remaining: {formatCurrency(debt.balance, currency)} • Min:{' '}
+                        {formatExactCurrency(debt.minimumPayment, currency)}/mo
                       </span>
-                      <button
-                        type="button"
-                        className="btn btn-secondary btn-sm"
-                        onClick={() => openPaymentModal(debt)}
-                        disabled={isPaidOff}
-                        aria-label={`Log payment for ${debt.name}`}
-                      >
-                        <Wallet size={13} aria-hidden="true" />
-                        <span>{isPaidOff ? 'Paid Off' : 'Log Payment'}</span>
-                      </button>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
+                        <button
+                          type="button"
+                          className="btn btn-secondary btn-sm"
+                          onClick={() => openPaymentModal(debt)}
+                          disabled={isPaidOff}
+                          aria-label={`Log payment for ${debt.name}`}
+                        >
+                          <Wallet size={13} aria-hidden="true" />
+                          <span>{isPaidOff ? 'Paid Off' : 'Log Payment'}</span>
+                        </button>
+                        <button
+                          type="button"
+                          className="btn btn-ghost btn-sm"
+                          onClick={() => openEditDebtModal(debt)}
+                          aria-label={`Edit ${debt.name}`}
+                        >
+                          <Pencil size={13} aria-hidden="true" />
+                        </button>
+                        <button
+                          type="button"
+                          className="btn btn-ghost btn-sm"
+                          onClick={() => handleDeleteDebt(debt)}
+                          aria-label={`Delete ${debt.name}`}
+                        >
+                          <Trash2 size={13} aria-hidden="true" />
+                        </button>
+                      </div>
                     </div>
                   </div>
                 );
@@ -821,11 +1169,13 @@ export default function PlanningPage() {
           className="modal-backdrop"
           role="dialog"
           aria-modal="true"
-          aria-label="Create Category Budget"
+          aria-label={editingBudget ? 'Edit Category Budget' : 'Create Category Budget'}
         >
           <div className="modal-card">
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-              <h2 className="card-title">Create Category Budget</h2>
+              <h2 className="card-title">
+                {editingBudget ? 'Edit Category Budget' : 'Create Category Budget'}
+              </h2>
               <button
                 type="button"
                 className="btn btn-ghost btn-sm"
@@ -844,7 +1194,7 @@ export default function PlanningPage() {
             )}
 
             <form
-              onSubmit={handleCreateBudget}
+              onSubmit={handleSaveBudget}
               noValidate
               style={{ display: 'flex', flexDirection: 'column', gap: 12 }}
             >
@@ -854,22 +1204,29 @@ export default function PlanningPage() {
                 </label>
                 <input
                   id="bud-cat"
+                  list="budget-category-list"
                   className="input"
-                  placeholder="e.g. Travel or Entertainment"
+                  placeholder="e.g. Groceries, Travel, or Entertainment"
                   value={budgetForm.category}
                   onChange={(e) => setBudgetForm({ ...budgetForm, category: e.target.value })}
                   disabled={creatingBudget}
                   required
                 />
+                <datalist id="budget-category-list">
+                  {BUDGET_CATEGORY_SUGGESTIONS.map((cat) => (
+                    <option key={cat} value={cat} />
+                  ))}
+                </datalist>
               </div>
               <div className="form-group">
                 <label className="form-label" htmlFor="bud-limit">
-                  Monthly Limit ($)
+                  Monthly Limit ({currencySymbol})
                 </label>
                 <input
                   id="bud-limit"
                   type="number"
-                  min="10"
+                  min="0.01"
+                  step="0.01"
                   className="input"
                   placeholder="250"
                   value={budgetForm.limit}
@@ -901,11 +1258,13 @@ export default function PlanningPage() {
           className="modal-backdrop"
           role="dialog"
           aria-modal="true"
-          aria-label="Create Financial Goal"
+          aria-label={editingGoal ? 'Edit Financial Goal' : 'Create Financial Goal'}
         >
           <div className="modal-card">
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-              <h2 className="card-title">Create Financial Goal</h2>
+              <h2 className="card-title">
+                {editingGoal ? 'Edit Financial Goal' : 'Create Financial Goal'}
+              </h2>
               <button
                 type="button"
                 className="btn btn-ghost btn-sm"
@@ -924,7 +1283,7 @@ export default function PlanningPage() {
             )}
 
             <form
-              onSubmit={handleCreateGoal}
+              onSubmit={handleSaveGoal}
               noValidate
               style={{ display: 'flex', flexDirection: 'column', gap: 12 }}
             >
@@ -946,7 +1305,7 @@ export default function PlanningPage() {
               <div className="grid-2" style={{ gap: 12 }}>
                 <div className="form-group">
                   <label className="form-label" htmlFor="goal-target">
-                    Target Amount ($)
+                    Target Amount ({currencySymbol})
                   </label>
                   <input
                     id="goal-target"
@@ -964,7 +1323,7 @@ export default function PlanningPage() {
 
                 <div className="form-group">
                   <label className="form-label" htmlFor="goal-current">
-                    Current Saved ($)
+                    Current Saved ({currencySymbol})
                   </label>
                   <input
                     id="goal-current"
@@ -983,7 +1342,7 @@ export default function PlanningPage() {
               <div className="grid-2" style={{ gap: 12 }}>
                 <div className="form-group">
                   <label className="form-label" htmlFor="goal-monthly">
-                    Monthly Contribution ($)
+                    Monthly Contribution ({currencySymbol})
                   </label>
                   <input
                     id="goal-monthly"
@@ -1039,11 +1398,13 @@ export default function PlanningPage() {
           className="modal-backdrop"
           role="dialog"
           aria-modal="true"
-          aria-label="Add Debt Account"
+          aria-label={editingDebt ? 'Edit Debt Account' : 'Add Debt Account'}
         >
           <div className="modal-card">
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-              <h2 className="card-title">Add Debt Account</h2>
+              <h2 className="card-title">
+                {editingDebt ? 'Edit Debt Account' : 'Add Debt Account'}
+              </h2>
               <button
                 type="button"
                 className="btn btn-ghost btn-sm"
@@ -1062,7 +1423,7 @@ export default function PlanningPage() {
             )}
 
             <form
-              onSubmit={handleCreateDebt}
+              onSubmit={handleSaveDebt}
               noValidate
               style={{ display: 'flex', flexDirection: 'column', gap: 12 }}
             >
@@ -1101,7 +1462,7 @@ export default function PlanningPage() {
               <div className="grid-2" style={{ gap: 12 }}>
                 <div className="form-group">
                   <label className="form-label" htmlFor="debt-balance">
-                    Current Balance ($)
+                    Current Balance ({currencySymbol})
                   </label>
                   <input
                     id="debt-balance"
@@ -1119,7 +1480,7 @@ export default function PlanningPage() {
 
                 <div className="form-group">
                   <label className="form-label" htmlFor="debt-original">
-                    Original Amount ($)
+                    Original Amount ({currencySymbol})
                   </label>
                   <input
                     id="debt-original"
@@ -1156,7 +1517,7 @@ export default function PlanningPage() {
 
                 <div className="form-group">
                   <label className="form-label" htmlFor="debt-min-payment">
-                    Min Payment ($)
+                    Min Payment ({currencySymbol})
                   </label>
                   <input
                     id="debt-min-payment"
@@ -1204,6 +1565,85 @@ export default function PlanningPage() {
         </div>
       )}
 
+      {contributingGoal && (
+        <div
+          className="modal-backdrop"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Contribute to Financial Goal"
+        >
+          <div className="modal-card">
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+              <div>
+                <h2 className="card-title">Add Goal Contribution</h2>
+                <p className="card-subtitle">
+                  {contributingGoal.name} • Saved:{' '}
+                  {formatExactCurrency(contributingGoal.currentAmount, currency)} /{' '}
+                  {formatExactCurrency(contributingGoal.targetAmount, currency)}
+                </p>
+              </div>
+              <button
+                type="button"
+                className="btn btn-ghost btn-sm"
+                onClick={closeContributionModal}
+                disabled={recordingContribution}
+              >
+                Close
+              </button>
+            </div>
+
+            {contributionError && (
+              <div className="alert-banner alert-danger" role="alert" style={{ padding: 10 }}>
+                <AlertCircle size={16} aria-hidden="true" style={{ flexShrink: 0, marginTop: 2 }} />
+                <span style={{ fontSize: 13 }}>{contributionError}</span>
+              </div>
+            )}
+
+            <form
+              onSubmit={handleLogContribution}
+              noValidate
+              style={{ display: 'flex', flexDirection: 'column', gap: 12 }}
+            >
+              <div className="form-group">
+                <label className="form-label" htmlFor="goal-contribution-amount">
+                  Contribution Amount ({currencySymbol})
+                </label>
+                <input
+                  id="goal-contribution-amount"
+                  type="number"
+                  min="0.01"
+                  step="0.01"
+                  className="input"
+                  placeholder="0.00"
+                  value={contributionAmount}
+                  onChange={(e) => setContributionAmount(e.target.value)}
+                  disabled={recordingContribution}
+                  required
+                />
+              </div>
+
+              <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8 }}>
+                <button
+                  type="button"
+                  className="btn btn-secondary"
+                  onClick={closeContributionModal}
+                  disabled={recordingContribution}
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  className="btn btn-primary"
+                  disabled={recordingContribution}
+                >
+                  {recordingContribution ? 'Saving...' : 'Add Contribution'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
       {paymentDebt && (
         <div
           className="modal-backdrop"
@@ -1216,7 +1656,7 @@ export default function PlanningPage() {
               <div>
                 <h2 className="card-title">Log Debt Payment</h2>
                 <p className="card-subtitle">
-                  {paymentDebt.name} • Remaining: {formatExactCurrency(paymentDebt.balance)}
+                  {paymentDebt.name} • Remaining: {formatExactCurrency(paymentDebt.balance, currency)}
                 </p>
               </div>
               <button
@@ -1243,7 +1683,7 @@ export default function PlanningPage() {
             >
               <div className="form-group">
                 <label className="form-label" htmlFor="debt-payment-amount">
-                  Payment Amount ($)
+                  Payment Amount ({currencySymbol})
                 </label>
                 <input
                   id="debt-payment-amount"

@@ -12,18 +12,22 @@ import {
   Wallet,
 } from 'lucide-react';
 import { CashflowBarChart, SpendingDonutChart } from '../components/Charts';
+import { useAuth } from '../context/AuthContext';
 import { planningApi, subscriptionsApi, transactionsApi } from '../services/apiClient';
 import {
   calculateIncomeChangePct,
   calculateSubscriptionSummary,
   calculateTransactionSummary,
   deriveCashflowFromTransactions,
+  filterTransactionsForActiveMonth,
 } from '../utils/finance';
 import { daysUntil, formatCurrency, formatDate, formatExactCurrency } from '../utils/formatters';
 
 export default function DashboardPage() {
+  const { currency } = useAuth();
   const [transactions, setTransactions] = useState([]);
   const [subscriptions, setSubscriptions] = useState([]);
+  const [budgets, setBudgets] = useState([]);
   const [cashflow, setCashflow] = useState([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState('');
@@ -55,6 +59,7 @@ export default function DashboardPage() {
       const safeTxs = txs || [];
       setTransactions(safeTxs);
       setSubscriptions(subs || []);
+      setBudgets(overview?.budgets || []);
       const serverCashflow = overview?.cashflow || [];
       setCashflow(
         serverCashflow.length > 0
@@ -77,8 +82,13 @@ export default function DashboardPage() {
     loadDashboard();
   }, [loadDashboard]);
 
+  const activeMonth = useMemo(
+    () => filterTransactionsForActiveMonth(transactions, budgets),
+    [transactions, budgets]
+  );
+
   const stats = useMemo(() => {
-    const txSummary = calculateTransactionSummary(transactions);
+    const txSummary = calculateTransactionSummary(activeMonth.transactions);
     const subSummary = calculateSubscriptionSummary(subscriptions);
     const incomeChangePct = calculateIncomeChangePct(txSummary.income, cashflow);
 
@@ -96,20 +106,21 @@ export default function DashboardPage() {
       savingsRate: txSummary.savingsRate,
       incomeChangePct,
     };
-  }, [transactions, subscriptions, cashflow]);
+  }, [activeMonth.transactions, subscriptions, cashflow]);
 
   const spendingByCategory = useMemo(() => {
     const map = {};
-    transactions
-      .filter((t) => t.type === 'expense')
+    activeMonth.transactions
+      .filter((t) => t.type === 'expense' && (Number(t.amount) || 0) > 0)
       .forEach((t) => {
-        map[t.category] = (map[t.category] || 0) + Number(t.amount);
+        const category = t.category || 'Uncategorized';
+        map[category] = (map[category] || 0) + Number(t.amount);
       });
     return Object.entries(map)
       .map(([label, value]) => ({ label, value }))
       .sort((a, b) => b.value - a.value)
       .slice(0, 5);
-  }, [transactions]);
+  }, [activeMonth.transactions]);
 
   const upcomingRenewals = useMemo(() => {
     return subscriptions
@@ -166,11 +177,11 @@ export default function DashboardPage() {
               AI Subscription Alert: {stats.flaggedCount} subscriptions need your review
             </strong>
             <p style={{ fontSize: 13, marginTop: 2 }}>
-              {stats.unusedCount} unused ({formatExactCurrency(stats.unusedSavings)}/mo) and{' '}
-              {stats.duplicateCount} duplicate ({formatExactCurrency(stats.duplicateSavings)}/mo)
+              {stats.unusedCount} unused ({formatExactCurrency(stats.unusedSavings, currency)}/mo) and{' '}
+              {stats.duplicateCount} duplicate ({formatExactCurrency(stats.duplicateSavings, currency)}/mo)
               {' '}— totaling{' '}
-              <strong>{formatExactCurrency(stats.potentialSavings)}/month</strong> (
-              {formatCurrency(stats.annualPotentialSavings)}/year).
+              <strong>{formatExactCurrency(stats.potentialSavings, currency)}/month</strong> (
+              {formatCurrency(stats.annualPotentialSavings, currency)}/year).
             </p>
           </div>
           <Link to="/subscriptions" className="btn btn-ai btn-sm">
@@ -210,7 +221,7 @@ export default function DashboardPage() {
             </span>
           </div>
           <div className="tabular-nums" style={{ fontSize: 26, fontWeight: 800, marginTop: 10 }}>
-            {formatCurrency(stats.income)}
+            {formatCurrency(stats.income, currency)}
           </div>
           <div style={{ fontSize: 12, color: 'var(--text-muted)', marginTop: 6 }}>
             Salary &amp; freelance deposits
@@ -227,10 +238,11 @@ export default function DashboardPage() {
             </span>
           </div>
           <div className="tabular-nums" style={{ fontSize: 26, fontWeight: 800, marginTop: 10 }}>
-            {formatCurrency(stats.expenses)}
+            {formatCurrency(stats.expenses, currency)}
           </div>
           <div style={{ fontSize: 12, color: 'var(--text-muted)', marginTop: 6 }}>
-            Across {spendingByCategory.length} active categories
+            Across {spendingByCategory.length} active{' '}
+            {spendingByCategory.length === 1 ? 'category' : 'categories'}
           </div>
         </div>
 
@@ -242,10 +254,10 @@ export default function DashboardPage() {
             <CreditCard size={18} color="var(--brand-ai)" />
           </div>
           <div className="tabular-nums" style={{ fontSize: 26, fontWeight: 800, marginTop: 10 }}>
-            {formatExactCurrency(stats.monthlySubs)}
+            {formatExactCurrency(stats.monthlySubs, currency)}
           </div>
           <div style={{ fontSize: 12, color: 'var(--color-danger)', marginTop: 6, fontWeight: 600 }}>
-            {formatExactCurrency(stats.potentialSavings)} potential savings/mo ({stats.unusedCount}{' '}
+            {formatExactCurrency(stats.potentialSavings, currency)} potential savings/mo ({stats.unusedCount}{' '}
             unused, {stats.duplicateCount} duplicate)
           </div>
         </div>
@@ -261,7 +273,7 @@ export default function DashboardPage() {
             {stats.savingsRate}%
           </div>
           <div style={{ fontSize: 12, color: 'var(--text-muted)', marginTop: 6 }}>
-            Net cashflow: {formatCurrency(stats.income - stats.expenses)}
+            Net cashflow: {formatCurrency(stats.income - stats.expenses, currency)}
           </div>
         </div>
       </section>
@@ -277,7 +289,7 @@ export default function DashboardPage() {
               View Ledger
             </Link>
           </div>
-          <CashflowBarChart data={cashflow} />
+          <CashflowBarChart data={cashflow} currency={currency} />
         </div>
 
         <div className="card">
@@ -288,7 +300,7 @@ export default function DashboardPage() {
             </div>
             <Wallet size={18} color="var(--text-muted)" />
           </div>
-          <SpendingDonutChart items={spendingByCategory} />
+          <SpendingDonutChart items={spendingByCategory} currency={currency} />
         </div>
       </section>
 
@@ -317,13 +329,15 @@ export default function DashboardPage() {
                       display: 'flex',
                       alignItems: 'center',
                       justifyContent: 'space-between',
+                      gap: 8,
+                      flexWrap: 'wrap',
                       padding: '10px 12px',
                       borderRadius: 'var(--radius-sm)',
                       border: '1px solid var(--border-subtle)',
                     }}
                   >
                     <div>
-                      <div style={{ fontWeight: 600, display: 'flex', alignItems: 'center', gap: 8 }}>
+                      <div style={{ fontWeight: 600, display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
                         {sub.name}
                         {sub.status === 'unused' && (
                           <span className="badge badge-danger">Unused</span>
@@ -334,11 +348,11 @@ export default function DashboardPage() {
                       </div>
                       <div style={{ fontSize: 12, color: 'var(--text-muted)', marginTop: 2 }}>
                         Renews {formatDate(sub.nextRenewalDate)}{' '}
-                        {days !== null && days >= 0 ? `(in ${days}d)` : ''}
+                        {days === 0 ? '(today)' : days !== null && days > 0 ? `(in ${days}d)` : ''}
                       </div>
                     </div>
                     <div className="tabular-nums" style={{ fontWeight: 700 }}>
-                      {formatExactCurrency(sub.amount)}
+                      {formatExactCurrency(sub.amount, currency)}
                     </div>
                   </div>
                 );
@@ -395,7 +409,7 @@ export default function DashboardPage() {
                         }}
                       >
                         {tx.type === 'income' ? '+' : '-'}
-                        {formatExactCurrency(tx.amount)}
+                        {formatExactCurrency(tx.amount, currency)}
                       </td>
                     </tr>
                   ))
