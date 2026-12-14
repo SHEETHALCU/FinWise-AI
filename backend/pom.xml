@@ -55,6 +55,13 @@
             <version>0.13.0</version>
             <scope>runtime</scope>
         </dependency>
+        <!-- WebFlux for WebClient (AI-engine HTTP calls); no servlet conflict because
+             spring-boot-starter-webmvc is already on the classpath and Spring Boot
+             will keep the Servlet container in that case. -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-webflux</artifactId>
+        </dependency>
 
         <dependency>
             <groupId>org.springframework.boot</groupId>
