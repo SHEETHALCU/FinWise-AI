@@ -280,6 +280,8 @@ Before treating the website as fully functional on `main`:
 4. CI workflow green on PR.
 5. Integration tests owned by Member 4 pass in CI.
 
+**Current state (see [PROJECT-STATUS.md](./PROJECT-STATUS.md)):** Items 1 and 4 are largely met; **demo UI runs in mock mode**; items 2–3 and 5 await backend REST + full compose (DevOps next).
+
 ---
 
 ## 10. Document history

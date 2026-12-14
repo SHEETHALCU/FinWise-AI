@@ -23,10 +23,10 @@ flowchart TD
 
 | Step | Branch | What “done” means |
 |------|--------|-------------------|
-| 1 | `feature/database` | Models/collections documented; indexes defined; ER diagram in `database/docs/DATA-MODEL.md`; `MONGODB_URI` in `.env.example` |
-| 2 | `feature/backend` | Auth + core REST for transactions, subscriptions (CRUD), health check `GET /api/v1/health` |
+| 1 | `feature/database` | **Merged to `main`:** DATA-MODEL v2.1, indexes, seeds, Docker Mongo (`docker/setup-mongo.ps1`) |
+| 2 | `feature/backend` | **On `main`:** health + Mongo models/repos. **Still needed:** JWT auth + REST CRUD + AI proxy per `database/docs/INTEGRATION-CONTRACTS.md` |
 | 3 | `feature/ai-engine` | `POST /v1/subscriptions/analyze` and `POST /v1/assistant/chat` with sample payloads |
-| 4 | `feature/frontend` | All screens call real APIs; use mocks only for local dev (`VITE_USE_MOCKS=true` or equivalent) until backend is merged |
+| 4 | `feature/frontend` | **On `main`:** UI complete; **default mock mode** (`VITE_USE_MOCKS=true`). Set `VITE_USE_MOCKS=false` when backend CRUD/auth is ready. |
 
 Parallel work is still allowed: use **contract mocks** (OpenAPI examples) until the real service is merged.
 

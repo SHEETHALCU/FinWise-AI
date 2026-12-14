@@ -9,6 +9,7 @@ Start here if you are joining the project or working on a single module.
 | Who builds what | [task-allocation.md](./task-allocation.md) |
 | **System design & repo layout** | [project-architecture.md](./project-architecture.md) |
 | Technology stack (Spring Boot + MongoDB) | [technology-alignment.md](./technology-alignment.md) |
+| **Run demo & completion status** | [PROJECT-STATUS.md](./PROJECT-STATUS.md) |
 | Merging modules | [integration-guide.md](./integration-guide.md) |
 | Jenkins / Docker / K8s | [ci-cd-pipeline.md](./ci-cd-pipeline.md) |
 | Git workflow | [../Contribution.md](../Contribution.md) |

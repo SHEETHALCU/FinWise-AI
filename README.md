@@ -68,6 +68,16 @@ AI Financial Assistant: Provides personalized financial insights and educational
 
 Smart Notifications: Alerts users about upcoming subscription renewals and important financial activities.
 
+## Run the demo (website)
+
+```powershell
+cd frontend
+npm install
+npm run dev
+```
+
+Open **http://localhost:3000**. Uses **mock data** by default (no backend required). Full status: [docs/PROJECT-STATUS.md](docs/PROJECT-STATUS.md).
+
 ## Documentation for contributors
 
 The repo is set up for **four parallel workstreams** (frontend, backend, AI engine, database) that merge into one product.
@@ -81,6 +91,7 @@ The repo is set up for **four parallel workstreams** (frontend, backend, AI engi
 | Team task allocation | [docs/task-allocation.md](docs/task-allocation.md) |
 | CI/CD (Jenkins, Docker, Kubernetes) | [docs/ci-cd-pipeline.md](docs/ci-cd-pipeline.md) |
 | Technology alignment (Spring Boot + MongoDB) | [docs/technology-alignment.md](docs/technology-alignment.md) |
+| **Current completion & run instructions** | [docs/PROJECT-STATUS.md](docs/PROJECT-STATUS.md) |
 | Contributing (branches & PRs) | [Contribution.md](Contribution.md) |
 
 **Module stubs:** [frontend/](frontend/), [backend/](backend/), [ai-engine/](ai-engine/), [database/](database/), [docker/](docker/).
