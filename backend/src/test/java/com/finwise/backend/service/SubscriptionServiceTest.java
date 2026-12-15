@@ -176,4 +176,24 @@ class SubscriptionServiceTest {
         assertEquals(1, result.size());
         assertEquals("Netflix", result.get(0).name());
     }
+
+    @Test
+    void refreshSubscriptions_preservesExistingManualSubscriptionsWhenAiDetectsNone() {
+        ObjectId userId = new ObjectId();
+        SubscriptionDocument manual = buildDoc(userId, "Spotify");
+        when(transactionRepository.findByUserIdOrderByDateDesc(userId)).thenReturn(List.of());
+        when(userRepository.findById(userId)).thenReturn(Optional.empty());
+        when(aiEngineClient.detectSubscriptions(any())).thenReturn(
+                new com.finwise.backend.dto.AiEngineDtos.SubscriptionDetectResponse(
+                        List.of(), List.of(), null
+                )
+        );
+        when(subscriptionRepository.findByUserIdOrderByNextRenewalDateAsc(userId))
+                .thenReturn(List.of(manual));
+
+        List<SubscriptionResponse> result = subscriptionService.refreshSubscriptions(userId);
+
+        assertEquals(1, result.size());
+        assertEquals("Spotify", result.get(0).name());
+    }
 }

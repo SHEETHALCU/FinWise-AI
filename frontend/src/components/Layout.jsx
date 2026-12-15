@@ -34,16 +34,20 @@ export default function Layout() {
 
   useEffect(() => {
     let mounted = true;
-    subscriptionsApi
-      .list()
-      .then((subs) => {
-        if (!mounted) return;
-        const flagged = subs.filter(
-          (s) => s.status === 'unused' || s.status === 'duplicate'
-        ).length;
-        setAlertCount(flagged);
-      })
-      .catch(() => {});
+    const refreshAlertCount = () => {
+      subscriptionsApi
+        .list()
+        .then((subs) => {
+          if (!mounted) return;
+          const flagged = subs.filter(
+            (s) => s.status === 'unused' || s.status === 'duplicate'
+          ).length;
+          setAlertCount(flagged);
+        })
+        .catch(() => {});
+    };
+
+    refreshAlertCount();
 
     healthApi
       .check()
@@ -55,8 +59,11 @@ export default function Layout() {
         if (mounted) setApiStatus('offline');
       });
 
+    window.addEventListener('finwise:subscriptions-updated', refreshAlertCount);
+
     return () => {
       mounted = false;
+      window.removeEventListener('finwise:subscriptions-updated', refreshAlertCount);
     };
   }, [location.pathname]);
 

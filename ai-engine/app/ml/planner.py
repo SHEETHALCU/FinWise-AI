@@ -25,7 +25,9 @@ def recommend_budget_and_savings(
         else 0.0
     )
     monthly_income = round(
-        request.monthly_income if request.monthly_income is not None else avg_observed_income,
+        request.monthly_income
+        if request.monthly_income is not None and request.monthly_income > 0
+        else avg_observed_income,
         2,
     )
 

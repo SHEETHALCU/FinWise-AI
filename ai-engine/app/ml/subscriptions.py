@@ -1,10 +1,21 @@
 from collections import defaultdict
 from datetime import timedelta
 import re
+from difflib import SequenceMatcher
 from statistics import mean, stdev
 from typing import Literal
 
-from rapidfuzz import fuzz
+try:
+    from rapidfuzz import fuzz
+except ImportError:
+    class _FuzzFallback:
+        @staticmethod
+        def token_sort_ratio(a: str, b: str) -> float:
+            sa = " ".join(sorted(a.lower().split()))
+            sb = " ".join(sorted(b.lower().split()))
+            return SequenceMatcher(None, sa, sb).ratio() * 100.0
+
+    fuzz = _FuzzFallback()
 
 from app.schemas import (
     DetectedSubscription,

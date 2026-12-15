@@ -1,53 +1,94 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
-  AlertTriangle,
+  AlertCircle,
   ArrowDownRight,
   ArrowUpRight,
   CalendarClock,
   CreditCard,
   PiggyBank,
+  RotateCcw,
   Sparkles,
   Wallet,
 } from 'lucide-react';
 import { CashflowBarChart, SpendingDonutChart } from '../components/Charts';
+import { useAuth } from '../context/AuthContext';
 import { planningApi, subscriptionsApi, transactionsApi } from '../services/apiClient';
 import {
   calculateIncomeChangePct,
   calculateSubscriptionSummary,
   calculateTransactionSummary,
+  deriveCashflowFromTransactions,
+  filterTransactionsForActiveMonth,
 } from '../utils/finance';
 import { daysUntil, formatCurrency, formatDate, formatExactCurrency } from '../utils/formatters';
 
 export default function DashboardPage() {
+  const { currency } = useAuth();
   const [transactions, setTransactions] = useState([]);
   const [subscriptions, setSubscriptions] = useState([]);
+  const [budgets, setBudgets] = useState([]);
   const [cashflow, setCashflow] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState('');
+
+  const mountedRef = useRef(true);
+  const loadingRef = useRef(false);
 
   useEffect(() => {
-    let active = true;
-    Promise.all([
-      transactionsApi.list(),
-      subscriptionsApi.list(),
-      planningApi.getOverview(),
-    ])
-      .then(([txs, subs, overview]) => {
-        if (!active) return;
-        setTransactions(txs);
-        setSubscriptions(subs);
-        setCashflow(overview.cashflow || []);
-      })
-      .finally(() => {
-        if (active) setLoading(false);
-      });
+    mountedRef.current = true;
     return () => {
-      active = false;
+      mountedRef.current = false;
     };
   }, []);
 
+  const loadDashboard = useCallback(async () => {
+    if (loadingRef.current) return;
+
+    loadingRef.current = true;
+    setLoading(true);
+    setLoadError('');
+
+    try {
+      const [txs, subs, overview] = await Promise.all([
+        transactionsApi.list(),
+        subscriptionsApi.list(),
+        planningApi.getOverview(),
+      ]);
+      if (!mountedRef.current) return;
+      const safeTxs = txs || [];
+      setTransactions(safeTxs);
+      setSubscriptions(subs || []);
+      setBudgets(overview?.budgets || []);
+      const serverCashflow = overview?.cashflow || [];
+      setCashflow(
+        serverCashflow.length > 0
+          ? serverCashflow
+          : deriveCashflowFromTransactions(safeTxs, 6)
+      );
+    } catch (err) {
+      if (mountedRef.current) {
+        setLoadError(err?.message || 'Unable to load dashboard data. Please try again.');
+      }
+    } finally {
+      loadingRef.current = false;
+      if (mountedRef.current) {
+        setLoading(false);
+      }
+    }
+  }, []);
+
+  useEffect(() => {
+    loadDashboard();
+  }, [loadDashboard]);
+
+  const activeMonth = useMemo(
+    () => filterTransactionsForActiveMonth(transactions, budgets),
+    [transactions, budgets]
+  );
+
   const stats = useMemo(() => {
-    const txSummary = calculateTransactionSummary(transactions);
+    const txSummary = calculateTransactionSummary(activeMonth.transactions);
     const subSummary = calculateSubscriptionSummary(subscriptions);
     const incomeChangePct = calculateIncomeChangePct(txSummary.income, cashflow);
 
@@ -65,20 +106,21 @@ export default function DashboardPage() {
       savingsRate: txSummary.savingsRate,
       incomeChangePct,
     };
-  }, [transactions, subscriptions, cashflow]);
+  }, [activeMonth.transactions, subscriptions, cashflow]);
 
   const spendingByCategory = useMemo(() => {
     const map = {};
-    transactions
-      .filter((t) => t.type === 'expense')
+    activeMonth.transactions
+      .filter((t) => t.type === 'expense' && (Number(t.amount) || 0) > 0)
       .forEach((t) => {
-        map[t.category] = (map[t.category] || 0) + Number(t.amount);
+        const category = t.category || 'Uncategorized';
+        map[category] = (map[category] || 0) + Number(t.amount);
       });
     return Object.entries(map)
       .map(([label, value]) => ({ label, value }))
       .sort((a, b) => b.value - a.value)
       .slice(0, 5);
-  }, [transactions]);
+  }, [activeMonth.transactions]);
 
   const upcomingRenewals = useMemo(() => {
     return subscriptions
@@ -89,7 +131,40 @@ export default function DashboardPage() {
   }, [subscriptions]);
 
   if (loading) {
-    return <div className="card">Loading your FinWise AI overview...</div>;
+    return (
+      <div
+        className="card"
+        role="status"
+        aria-live="polite"
+        style={{ textAlign: 'center', padding: 32, color: 'var(--text-muted)' }}
+      >
+        Loading your FinWise AI overview...
+      </div>
+    );
+  }
+
+  if (loadError) {
+    return (
+      <div
+        className="alert-banner alert-danger"
+        role="alert"
+        style={{ alignItems: 'center', justifyContent: 'space-between' }}
+      >
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+          <AlertCircle size={18} aria-hidden="true" style={{ flexShrink: 0 }} />
+          <span>Could not load your FinWise AI overview: {loadError}</span>
+        </div>
+        <button
+          type="button"
+          className="btn btn-secondary btn-sm"
+          onClick={loadDashboard}
+          disabled={loading}
+        >
+          <RotateCcw size={13} aria-hidden="true" />
+          <span>Retry</span>
+        </button>
+      </div>
+    );
   }
 
   return (
@@ -102,11 +177,11 @@ export default function DashboardPage() {
               AI Subscription Alert: {stats.flaggedCount} subscriptions need your review
             </strong>
             <p style={{ fontSize: 13, marginTop: 2 }}>
-              {stats.unusedCount} unused ({formatExactCurrency(stats.unusedSavings)}/mo) and{' '}
-              {stats.duplicateCount} duplicate ({formatExactCurrency(stats.duplicateSavings)}/mo)
+              {stats.unusedCount} unused ({formatExactCurrency(stats.unusedSavings, currency)}/mo) and{' '}
+              {stats.duplicateCount} duplicate ({formatExactCurrency(stats.duplicateSavings, currency)}/mo)
               {' '}— totaling{' '}
-              <strong>{formatExactCurrency(stats.potentialSavings)}/month</strong> (
-              {formatCurrency(stats.annualPotentialSavings)}/year).
+              <strong>{formatExactCurrency(stats.potentialSavings, currency)}/month</strong> (
+              {formatCurrency(stats.annualPotentialSavings, currency)}/year).
             </p>
           </div>
           <Link to="/subscriptions" className="btn btn-ai btn-sm">
@@ -146,7 +221,7 @@ export default function DashboardPage() {
             </span>
           </div>
           <div className="tabular-nums" style={{ fontSize: 26, fontWeight: 800, marginTop: 10 }}>
-            {formatCurrency(stats.income)}
+            {formatCurrency(stats.income, currency)}
           </div>
           <div style={{ fontSize: 12, color: 'var(--text-muted)', marginTop: 6 }}>
             Salary &amp; freelance deposits
@@ -163,10 +238,11 @@ export default function DashboardPage() {
             </span>
           </div>
           <div className="tabular-nums" style={{ fontSize: 26, fontWeight: 800, marginTop: 10 }}>
-            {formatCurrency(stats.expenses)}
+            {formatCurrency(stats.expenses, currency)}
           </div>
           <div style={{ fontSize: 12, color: 'var(--text-muted)', marginTop: 6 }}>
-            Across {spendingByCategory.length} active categories
+            Across {spendingByCategory.length} active{' '}
+            {spendingByCategory.length === 1 ? 'category' : 'categories'}
           </div>
         </div>
 
@@ -178,10 +254,10 @@ export default function DashboardPage() {
             <CreditCard size={18} color="var(--brand-ai)" />
           </div>
           <div className="tabular-nums" style={{ fontSize: 26, fontWeight: 800, marginTop: 10 }}>
-            {formatExactCurrency(stats.monthlySubs)}
+            {formatExactCurrency(stats.monthlySubs, currency)}
           </div>
           <div style={{ fontSize: 12, color: 'var(--color-danger)', marginTop: 6, fontWeight: 600 }}>
-            {formatExactCurrency(stats.potentialSavings)} potential savings/mo ({stats.unusedCount}{' '}
+            {formatExactCurrency(stats.potentialSavings, currency)} potential savings/mo ({stats.unusedCount}{' '}
             unused, {stats.duplicateCount} duplicate)
           </div>
         </div>
@@ -197,7 +273,7 @@ export default function DashboardPage() {
             {stats.savingsRate}%
           </div>
           <div style={{ fontSize: 12, color: 'var(--text-muted)', marginTop: 6 }}>
-            Net cashflow: {formatCurrency(stats.income - stats.expenses)}
+            Net cashflow: {formatCurrency(stats.income - stats.expenses, currency)}
           </div>
         </div>
       </section>
@@ -213,7 +289,7 @@ export default function DashboardPage() {
               View Ledger
             </Link>
           </div>
-          <CashflowBarChart data={cashflow} />
+          <CashflowBarChart data={cashflow} currency={currency} />
         </div>
 
         <div className="card">
@@ -224,7 +300,7 @@ export default function DashboardPage() {
             </div>
             <Wallet size={18} color="var(--text-muted)" />
           </div>
-          <SpendingDonutChart items={spendingByCategory} />
+          <SpendingDonutChart items={spendingByCategory} currency={currency} />
         </div>
       </section>
 
@@ -239,41 +315,49 @@ export default function DashboardPage() {
           </div>
 
           <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-            {upcomingRenewals.map((sub) => {
-              const days = daysUntil(sub.nextRenewalDate);
-              return (
-                <div
-                  key={sub.id}
-                  style={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'space-between',
-                    padding: '10px 12px',
-                    borderRadius: 'var(--radius-sm)',
-                    border: '1px solid var(--border-subtle)',
-                  }}
-                >
-                  <div>
-                    <div style={{ fontWeight: 600, display: 'flex', alignItems: 'center', gap: 8 }}>
-                      {sub.name}
-                      {sub.status === 'unused' && (
-                        <span className="badge badge-danger">Unused</span>
-                      )}
-                      {sub.status === 'duplicate' && (
-                        <span className="badge badge-warning">Duplicate</span>
-                      )}
+            {upcomingRenewals.length === 0 ? (
+              <div style={{ fontSize: 13, color: 'var(--text-muted)', padding: '12px 0' }}>
+                No upcoming subscription renewals tracked yet.
+              </div>
+            ) : (
+              upcomingRenewals.map((sub) => {
+                const days = daysUntil(sub.nextRenewalDate);
+                return (
+                  <div
+                    key={sub.id}
+                    style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'space-between',
+                      gap: 8,
+                      flexWrap: 'wrap',
+                      padding: '10px 12px',
+                      borderRadius: 'var(--radius-sm)',
+                      border: '1px solid var(--border-subtle)',
+                    }}
+                  >
+                    <div>
+                      <div style={{ fontWeight: 600, display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                        {sub.name}
+                        {sub.status === 'unused' && (
+                          <span className="badge badge-danger">Unused</span>
+                        )}
+                        {sub.status === 'duplicate' && (
+                          <span className="badge badge-warning">Duplicate</span>
+                        )}
+                      </div>
+                      <div style={{ fontSize: 12, color: 'var(--text-muted)', marginTop: 2 }}>
+                        Renews {formatDate(sub.nextRenewalDate)}{' '}
+                        {days === 0 ? '(today)' : days !== null && days > 0 ? `(in ${days}d)` : ''}
+                      </div>
                     </div>
-                    <div style={{ fontSize: 12, color: 'var(--text-muted)', marginTop: 2 }}>
-                      Renews {formatDate(sub.nextRenewalDate)}{' '}
-                      {days !== null && days >= 0 ? `(in ${days}d)` : ''}
+                    <div className="tabular-nums" style={{ fontWeight: 700 }}>
+                      {formatExactCurrency(sub.amount, currency)}
                     </div>
                   </div>
-                  <div className="tabular-nums" style={{ fontWeight: 700 }}>
-                    {formatExactCurrency(sub.amount)}
-                  </div>
-                </div>
-              );
-            })}
+                );
+              })
+            )}
           </div>
         </div>
 
@@ -298,30 +382,38 @@ export default function DashboardPage() {
                 </tr>
               </thead>
               <tbody>
-                {transactions.slice(0, 5).map((tx) => (
-                  <tr key={tx.id}>
-                    <td>
-                      <div style={{ fontWeight: 600 }}>{tx.merchant}</div>
-                      <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>
-                        {formatDate(tx.date)}
-                      </div>
-                    </td>
-                    <td>
-                      <span className="badge badge-neutral">{tx.category}</span>
-                    </td>
-                    <td
-                      className="tabular-nums"
-                      style={{
-                        textAlign: 'right',
-                        fontWeight: 700,
-                        color: tx.type === 'income' ? 'var(--color-success)' : 'var(--text-primary)',
-                      }}
-                    >
-                      {tx.type === 'income' ? '+' : '-'}
-                      {formatExactCurrency(tx.amount)}
+                {transactions.length === 0 ? (
+                  <tr>
+                    <td colSpan={3} style={{ textAlign: 'center', padding: 20, color: 'var(--text-muted)' }}>
+                      No recent transactions recorded yet.
                     </td>
                   </tr>
-                ))}
+                ) : (
+                  transactions.slice(0, 5).map((tx) => (
+                    <tr key={tx.id}>
+                      <td>
+                        <div style={{ fontWeight: 600 }}>{tx.merchant}</div>
+                        <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>
+                          {formatDate(tx.date)}
+                        </div>
+                      </td>
+                      <td>
+                        <span className="badge badge-neutral">{tx.category}</span>
+                      </td>
+                      <td
+                        className="tabular-nums"
+                        style={{
+                          textAlign: 'right',
+                          fontWeight: 700,
+                          color: tx.type === 'income' ? 'var(--color-success)' : 'var(--text-primary)',
+                        }}
+                      >
+                        {tx.type === 'income' ? '+' : '-'}
+                        {formatExactCurrency(tx.amount, currency)}
+                      </td>
+                    </tr>
+                  ))
+                )}
               </tbody>
             </table>
           </div>

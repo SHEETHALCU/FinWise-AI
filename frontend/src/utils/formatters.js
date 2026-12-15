@@ -1,20 +1,68 @@
+function resolveCurrencyCode(currency) {
+  return currency || 'USD';
+}
+
+export function getCurrencySymbol(currency = 'USD') {
+  const safeCurrency = resolveCurrencyCode(currency);
+  try {
+    const parts = new Intl.NumberFormat('en-US', {
+      style: 'currency',
+      currency: safeCurrency,
+    }).formatToParts(0);
+    return parts.find((part) => part.type === 'currency')?.value || '$';
+  } catch {
+    return '$';
+  }
+}
+
 export function formatCurrency(amount, currency = 'USD') {
   const num = Number(amount) || 0;
-  return new Intl.NumberFormat('en-US', {
-    style: 'currency',
-    currency,
-    maximumFractionDigits: Math.abs(num) >= 1000 ? 0 : 2,
-  }).format(num);
+  const safeCurrency = resolveCurrencyCode(currency);
+  try {
+    return new Intl.NumberFormat('en-US', {
+      style: 'currency',
+      currency: safeCurrency,
+      maximumFractionDigits: Math.abs(num) >= 1000 ? 0 : 2,
+    }).format(num);
+  } catch {
+    return new Intl.NumberFormat('en-US', {
+      style: 'currency',
+      currency: 'USD',
+      maximumFractionDigits: Math.abs(num) >= 1000 ? 0 : 2,
+    }).format(num);
+  }
 }
 
 export function formatExactCurrency(amount, currency = 'USD') {
   const num = Number(amount) || 0;
-  return new Intl.NumberFormat('en-US', {
-    style: 'currency',
-    currency,
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 2,
-  }).format(num);
+  const safeCurrency = resolveCurrencyCode(currency);
+  try {
+    return new Intl.NumberFormat('en-US', {
+      style: 'currency',
+      currency: safeCurrency,
+      minimumFractionDigits: 2,
+      maximumFractionDigits: 2,
+    }).format(num);
+  } catch {
+    return new Intl.NumberFormat('en-US', {
+      style: 'currency',
+      currency: 'USD',
+      minimumFractionDigits: 2,
+      maximumFractionDigits: 2,
+    }).format(num);
+  }
+}
+
+export function formatInsightCurrency(text, currency = 'USD') {
+  const safeCurrency = resolveCurrencyCode(currency);
+  if (!text || safeCurrency === 'USD') return text;
+  return String(text).replace(/\$(\d+(?:,\d{3})*(?:\.\d{1,2})?)/g, (_, rawNum) => {
+    const parsed = Number(rawNum.replace(/,/g, ''));
+    if (!Number.isFinite(parsed)) return `$${rawNum}`;
+    return rawNum.includes('.')
+      ? formatExactCurrency(parsed, safeCurrency)
+      : formatCurrency(parsed, safeCurrency);
+  });
 }
 
 function parseLocalDate(dateStr) {
