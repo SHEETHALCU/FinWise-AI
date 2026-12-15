@@ -235,9 +235,30 @@ def _build_deterministic_answer(
     patterns,
     budget,
 ) -> str:
-    q = user_question.lower()
+    q = user_question.strip().lower()
     currency = snapshot["currency"]
     period = snapshot["current_period"]
+
+    # 0. Conversational greetings, thanks, and help
+    cleaned_q = re.sub(r"[^\w\s']", " ", q).strip()
+    greeting_pattern = r"^(?:hi+|hlo+|helo+|hello+|hey+|hola|namaste|good morning|good afternoon|good evening|how are you|what'?s up|sup)(?:\s+(?:there|finwise|ai|assistant|bot))?$"
+    if re.match(greeting_pattern, cleaned_q):
+        return (
+            "Hello! I'm **FinWise AI**, your personal finance assistant. How can I help you today?\n\n"
+            "You can ask me about:\n"
+            "- **Spending & Cashflow** (e.g., *\"Compare my income and expenses this month\"*)\n"
+            "- **Subscriptions** (e.g., *\"Show my subscriptions\"* or *\"Any duplicate subscriptions?\"*)\n"
+            "- **Budgets, Debts & Goals** (e.g., *\"What is my budget status?\"* or *\"How much do I owe?\"*)"
+        )
+
+    if re.match(r"^(?:thanks|thank you|thx|ty)(?:\s+so much)?$", cleaned_q):
+        return "You're welcome! Let me know if you want to review your spending, subscriptions, budgets, or goals."
+
+    if cleaned_q in {"help", "who are you", "what can you do"}:
+        return (
+            "I'm **FinWise AI**. I can analyze your transactions, detect recurring or duplicate subscriptions, "
+            "track your budgets, debts, and savings goals, and summarize your monthly cashflow. Just ask!"
+        )
     budgets = snapshot["budgets"]
     month_cats = snapshot["month_categories"]
     stored_subs = snapshot["stored_subscriptions"]

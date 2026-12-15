@@ -140,3 +140,15 @@ def test_assistant_chat_endpoint_fallback() -> None:
     data = resp.json()
     assert data["answer"]
     assert "informational financial guidance" in data["disclaimer"].lower()
+
+
+def test_assistant_chat_greeting() -> None:
+    for greeting in ("hi", "hlo", "Hello FinWise"):
+        resp = client.post(
+            "/v1/assistant/chat",
+            json={"message": greeting},
+        )
+        assert resp.status_code == 200
+        data = resp.json()
+        assert "FinWise AI" in data["answer"]
+        assert "How can I help" in data["answer"]
