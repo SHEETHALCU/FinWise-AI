@@ -17,20 +17,29 @@ import com.finwise.backend.dto.AssistantDtos.SessionResponse;
 import com.finwise.backend.exception.ResourceNotFoundException;
 import com.finwise.backend.model.AssistantMessageDocument;
 import com.finwise.backend.model.AssistantSessionDocument;
+import com.finwise.backend.model.BillingCycle;
+import com.finwise.backend.model.BudgetDocument;
 import com.finwise.backend.model.MessageRole;
+import com.finwise.backend.model.SubscriptionDocument;
+import com.finwise.backend.model.SubscriptionStatus;
 import com.finwise.backend.repository.AssistantMessageRepository;
 import com.finwise.backend.repository.AssistantSessionRepository;
+import com.finwise.backend.repository.BudgetRepository;
 import com.finwise.backend.repository.DebtRepository;
 import com.finwise.backend.repository.FinancialGoalRepository;
+import com.finwise.backend.repository.SubscriptionRepository;
 import com.finwise.backend.repository.TransactionRepository;
 import com.finwise.backend.repository.UserRepository;
+import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import org.bson.types.ObjectId;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
@@ -242,5 +251,67 @@ class AssistantServiceTest {
 
         // Fallback message persisted instead of crashing
         assertNotNull(result.assistantMessage().content());
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void sendMessage_includesUserBudgetsAndSubscriptionsInAiContext() {
+        ObjectId userId = new ObjectId();
+        BudgetRepository budgetRepo = org.mockito.Mockito.mock(BudgetRepository.class);
+        SubscriptionRepository subRepo = org.mockito.Mockito.mock(SubscriptionRepository.class);
+        AssistantService fullService = new AssistantService(
+                sessionRepository, messageRepository, transactionRepository,
+                debtRepository, goalRepository, userRepository, aiEngineClient,
+                budgetRepo, subRepo
+        );
+
+        BudgetDocument budget = new BudgetDocument();
+        budget.setCategory("Grocery");
+        budget.setLimitAmount(new BigDecimal("5000.00"));
+        budget.setSpent(new BigDecimal("1500.00"));
+        budget.setPeriodKey("2026-12");
+        budget.setPeriod("December 2026");
+
+        SubscriptionDocument sub = new SubscriptionDocument();
+        sub.setName("Netflix");
+        sub.setCategory("Entertainment");
+        sub.setAmount(new BigDecimal("499.00"));
+        sub.setBillingCycle(BillingCycle.MONTHLY);
+        sub.setStatus(SubscriptionStatus.ACTIVE);
+
+        when(sessionRepository.findByUserIdOrderByUpdatedAtDesc(userId)).thenReturn(List.of());
+        when(sessionRepository.save(any())).thenAnswer(inv -> {
+            AssistantSessionDocument s = inv.getArgument(0);
+            if (s.getId() == null) s.setId(new ObjectId());
+            return s;
+        });
+        when(transactionRepository.findByUserIdOrderByDateDesc(userId)).thenReturn(List.of());
+        when(debtRepository.findByUserId(userId)).thenReturn(List.of());
+        when(goalRepository.findByUserId(userId)).thenReturn(List.of());
+        when(budgetRepo.findByUserId(userId)).thenReturn(List.of(budget));
+        when(subRepo.findByUserIdOrderByNextRenewalDateAsc(userId)).thenReturn(List.of(sub));
+        when(userRepository.findById(userId)).thenReturn(Optional.empty());
+        when(messageRepository.save(any())).thenAnswer(inv -> {
+            AssistantMessageDocument m = inv.getArgument(0);
+            m.setId(new ObjectId());
+            return m;
+        });
+        when(aiEngineClient.chat(any())).thenReturn(new AssistantChatResponse("Grounded", false, "Disclaimer"));
+
+        fullService.sendMessage(userId, new SendMessageRequest("How much is left in Grocery?", null));
+
+        ArgumentCaptor<com.finwise.backend.dto.AiEngineDtos.AssistantChatRequest> captor =
+                ArgumentCaptor.forClass(com.finwise.backend.dto.AiEngineDtos.AssistantChatRequest.class);
+        verify(aiEngineClient).chat(captor.capture());
+
+        Map<String, Object> ctx = captor.getValue().context();
+        assertNotNull(ctx);
+        List<Map<String, Object>> ctxBudgets = (List<Map<String, Object>>) ctx.get("budgets");
+        List<Map<String, Object>> ctxSubs = (List<Map<String, Object>>) ctx.get("subscriptions");
+        assertEquals(1, ctxBudgets.size());
+        assertEquals("Grocery", ctxBudgets.get(0).get("category"));
+        assertEquals(new BigDecimal("3500.00"), ctxBudgets.get(0).get("remaining"));
+        assertEquals(1, ctxSubs.size());
+        assertEquals("Netflix", ctxSubs.get(0).get("name"));
     }
 }

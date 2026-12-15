@@ -220,7 +220,8 @@ public class SubscriptionService {
             results.add(SubscriptionResponse.from(subscriptionRepository.save(doc)));
         }
 
-        return results;
+        // Return full user list so manually added subscriptions are preserved alongside AI detections
+        return listSubscriptions(userId);
     }
 
     // ── Helpers ───────────────────────────────────────────────────────────────
