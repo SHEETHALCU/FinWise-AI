@@ -26,6 +26,7 @@ _SYSTEM_PROMPT = (
     "If requested data is missing, state that clearly. Be concise, accurate, and actionable."
 )
 
+#answer_financial_question — grounds the LLM with verified JSON summaries from modules 1–4, with _build_deterministic_answer as fallback when no API key is set.
 _CURRENCY_SYMBOLS = {
     "USD": "$",
     "INR": "₹",
