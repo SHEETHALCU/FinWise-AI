@@ -10,7 +10,7 @@ This document describes the **system architecture**, **module boundaries**, **pr
 | [task-allocation.md](./task-allocation.md) | Per-member modules and technologies |
 | [integration-guide.md](./integration-guide.md) | How to wire modules together and merge safely |
 | [ci-cd-pipeline.md](./ci-cd-pipeline.md) | Jenkins/Docker/Kubernetes pipeline (step-by-step) |
-| [technology-alignment.md](./technology-alignment.md) | Spring Boot (pipeline doc) vs Node (task allocation) |
+| [technology-alignment.md](./technology-alignment.md) | Canonical stack (Spring Boot + Spring Data MongoDB) |
 | [../Contribution.md](../Contribution.md) | Branching, PRs, security |
 
 **Implementation stack** (Member tasks in `task-allocation.md`; CI mapping in `technology-alignment.md`):
@@ -18,7 +18,7 @@ This document describes the **system architecture**, **module boundaries**, **pr
 | Layer | Technology | Owner |
 |-------|------------|--------|
 | Frontend | React.js, HTML, CSS, JavaScript | Member 1 |
-| Backend API | Node.js, Express.js, REST | Member 2 |
+| Backend API | **Java 21, Spring Boot 4.2, Spring Data MongoDB, Maven, REST** (sole backend) | Member 2 |
 | AI / ML services | Python, FastAPI, Pandas, NumPy, Scikit-learn, LLM APIs | Member 3 |
 | Database | MongoDB | Member 4 |
 | Version control | Git, GitHub | All |
@@ -36,7 +36,7 @@ FinWise AI is a personal finance platform with two major capabilities:
 flowchart LR
   User([User])
   FE[React Frontend]
-  BE[Express Backend API]
+  BE[Spring Boot API]
   DB[(MongoDB)]
   AI[Python AI Engine]
 
@@ -121,7 +121,7 @@ erDiagram
   SUBSCRIPTION }o--|| TRANSACTION : "detected_from"
 ```
 
-Collection/model definitions are coordinated in `database/` and implemented in the backend (e.g. Mongoose). Member 4 documents `MONGODB_URI` and index strategy.
+Collection/model definitions are coordinated in `database/` and implemented in the backend (`@Document` + Spring Data MongoDB). Member 4 documents `MONGODB_URI` and index strategy.
 
 ---
 
@@ -170,7 +170,7 @@ sequenceDiagram
 
 ## 4. Proposed repository layout
 
-The repo is currently documentation-only. As implementation starts, use a **monorepo** so integration and CI stay in one place:
+The repo uses a **monorepo** (some modules may still be docs-only while others ship code). Layout for full integration:
 
 ```text
 FinWise-AI/
@@ -180,18 +180,19 @@ FinWise-AI/
 │   ├── package.json
 │   ├── src/
 │   └── README.md                  # Local setup, env vars, scripts
-├── backend/                       # Member 2 – Express API
-│   ├── package.json
-│   ├── src/
+├── backend/                       # Member 2 – Spring Boot API
+│   ├── pom.xml
+│   ├── src/main/java/
 │   └── README.md
 ├── ai-engine/                     # Member 3 – FastAPI
 │   ├── pyproject.toml or requirements.txt
 │   ├── app/
 │   └── README.md
 ├── database/                      # Member 4 – models docs, indexes, seeds
+│   ├── docs/                      # DATA-MODEL, GETTING-STARTED, integration notes
 │   ├── schemas/
 │   ├── indexes/
-│   ├── seeds/                     # Optional dev data
+│   ├── seeds/
 │   └── README.md
 ├── docker/                        # Dockerfiles & compose (integration)
 │   ├── docker-compose.yml
@@ -253,10 +254,10 @@ Each module README should document:
 Step-by-step Jenkins → Docker → Kubernetes flow is documented in [ci-cd-pipeline.md](./ci-cd-pipeline.md). At a high level:
 
 1. **Source** – Push to GitHub (`main` or PR branches).
-2. **CI** – Lint, unit tests per module; build artifacts (npm, pytest, optional Docker).
+2. **CI** – Per module: frontend **npm**; backend **Maven (`./mvnw`)**; AI **pytest**; then optional Docker build.
 3. **CD** – Push images to registry; deploy to Kubernetes; monitor with Prometheus/Grafana.
 
-GitHub Actions in `.github/workflows/` can run checks on every PR until Jenkins is wired. See [ci-cd-pipeline.md](./ci-cd-pipeline.md) and [technology-alignment.md](./technology-alignment.md) for backend build steps (npm vs Maven).
+GitHub Actions in `.github/workflows/` run on every PR until Jenkins is wired. Backend CI is **Java 21 + Maven only** (never npm in `backend/`). See [ci-cd-pipeline.md](./ci-cd-pipeline.md) and [technology-alignment.md](./technology-alignment.md).
 
 ---
 
