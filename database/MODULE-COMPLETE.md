@@ -1,6 +1,6 @@
 # Database module – complete (v2.1)
 
-Ready for Spring Boot backend integration. PR: `feature/database`.
+Database contract merged on `main`. Backend has models/repos in progress — see [docs/PROJECT-STATUS.md](../docs/PROJECT-STATUS.md) for integration gaps.
 
 ## Delivered
 

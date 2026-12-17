@@ -1,8 +1,8 @@
-# FinWise AI – Full-stack Docker Compose (MongoDB, AI Engine, Backend, Frontend)
-#
-# Usage (from repo root):
+# FinWise AI — MongoDB, backend, AI engine, and frontend.
+# From repo root:
 #   docker compose -f docker/docker-compose.yml up -d --build
-#   .\docker\setup-mongo.ps1
+# Mongo only:
+#   powershell -ExecutionPolicy Bypass -File .\docker\setup-mongo.ps1
 
 services:
   mongo:
@@ -14,60 +14,70 @@ services:
       - finwise-mongo-data:/data/db
     healthcheck:
       test: ["CMD-SHELL", "echo 'db.runCommand({ ping: 1 })' | mongosh --quiet"]
-      interval: 30s
-      timeout: 20s
-      retries: 5
-      start_period: 60s
-    restart: unless-stopped
-
-  ai-engine:
-    build:
-      context: ../ai-engine
-      dockerfile: Dockerfile
-    image: finwise-ai:latest
-    container_name: finwise-ai-engine
-    ports:
-      - "8000:8000"
-    environment:
-      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
-      LLM_API_KEY: ${LLM_API_KEY:-}
-      LLM_MODEL: ${LLM_MODEL:-gemini-2.5-flash}
+      interval: 15s
+      timeout: 10s
+      retries: 8
+      start_period: 20s
     restart: unless-stopped
 
   backend:
     build:
       context: ../backend
       dockerfile: Dockerfile
-    image: finwise-backend:latest
+    image: finwise-backend:local
     container_name: finwise-backend
-    ports:
-      - "4000:4000"
     depends_on:
       mongo:
         condition: service_healthy
-      ai-engine:
-        condition: service_started
     environment:
       MONGODB_URI: mongodb://mongo:27017/finwise
-      BACKEND_PORT: 4000
-      AI_ENGINE_BASE_URL: http://ai-engine:8000
-      JWT_SECRET: ${JWT_SECRET:-finwise-dev-only-jwt-secret-key-please-override-in-production-32bytes}
-      CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS:-http://localhost:3000,http://localhost:5173}
+      BACKEND_PORT: "4000"
+    ports:
+      - "4000:4000"
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost:4000/api/v1/health"]
+      interval: 15s
+      timeout: 5s
+      retries: 10
+      start_period: 90s
+    restart: unless-stopped
+
+  ai-engine:
+    build:
+      context: ../ai-engine
+      dockerfile: Dockerfile
+    image: finwise-ai:local
+    container_name: finwise-ai
+    ports:
+      - "8000:8000"
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "python",
+          "-c",
+          "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health')",
+        ]
+      interval: 15s
+      timeout: 5s
+      retries: 8
+      start_period: 30s
     restart: unless-stopped
 
   frontend:
     build:
       context: ../frontend
       dockerfile: Dockerfile
-      args:
-        VITE_API_BASE_URL: ${VITE_API_BASE_URL:-http://localhost:4000/api/v1}
-        VITE_USE_MOCKS: "false"
-    image: finwise-frontend:latest
+    image: finwise-frontend:local
     container_name: finwise-frontend
     ports:
       - "3000:80"
-    depends_on:
-      - backend
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1/"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
     restart: unless-stopped
 
 volumes:

@@ -8,6 +8,8 @@
 
 This document is the **backend implementation contract**. No schema redesign — finalize consistency rules only.
 
+**ER diagram (download):** [er-diagram.svg](./er-diagram.svg) — open the file and use Save As, or right-click the image and save it.
+
 ---
 
 ## Global conventions

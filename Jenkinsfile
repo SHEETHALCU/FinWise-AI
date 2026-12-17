@@ -1,6 +1,5 @@
-// FinWise AI – Declarative Jenkins CI/CD Pipeline
-// Covers Frontend (React/Vite), Backend (Spring Boot), AI Engine (FastAPI/Pytest),
-// Database checks, Docker image builds, optional Registry push, and Kubernetes deploy.
+// FinWise AI pipeline. Jenkins agent needs Docker (see docker/jenkins).
+// Inside the Jenkins container the repo is mounted at /finwise.
 
 pipeline {
     agent any
@@ -12,106 +11,75 @@ pipeline {
     }
 
     parameters {
-        booleanParam(
-            name: 'PUSH_IMAGES',
-            defaultValue: false,
-            description: 'Push built Docker images to registry (requires dockerhub-creds)'
-        )
-        booleanParam(
-            name: 'DEPLOY_K8S',
-            defaultValue: false,
-            description: 'Deploy to Kubernetes cluster (requires kubeconfig-creds and k8s/ manifests)'
-        )
-        string(
-            name: 'IMAGE_REGISTRY',
-            defaultValue: 'docker.io/finwise',
-            description: 'Container registry prefix for tagged images'
-        )
+        booleanParam(name: 'PUSH_IMAGES', defaultValue: false, description: 'Push images (needs dockerhub-creds)')
+        string(name: 'IMAGE_REGISTRY', defaultValue: 'docker.io/finwise', description: 'Registry prefix')
     }
 
     environment {
-        IMAGE_TAG = "${env.BUILD_NUMBER}-${env.GIT_COMMIT ? env.GIT_COMMIT.take(7) : 'local'}"
+        REPO = "${fileExists('/finwise/Jenkinsfile') ? '/finwise' : '.'}"
+        IMAGE_TAG = "${env.BUILD_NUMBER ?: 'local'}"
     }
 
     stages {
-        stage('Checkout') {
+        stage('Frontend') {
             steps {
-                checkout scm
-            }
-        }
-
-        stage('Build & Test All Modules') {
-            parallel {
-                stage('Frontend (React + Vite)') {
-                    steps {
-                        dir('frontend') {
-                            sh '''
-                                npm ci
-                                npm test -- --run
-                                npm run build
-                            '''
-                        }
-                    }
-                }
-
-                stage('Backend (Java 21 + Spring Boot)') {
-                    steps {
-                        dir('backend') {
-                            sh '''
-                                chmod +x mvnw
-                                ./mvnw -B verify
-                                ./mvnw -B package -DskipTests
-                            '''
-                        }
-                    }
-                    post {
-                        always {
-                            junit allowEmptyResults: true, testResults: 'backend/target/surefire-reports/*.xml'
-                        }
-                    }
-                }
-
-                stage('AI Engine (Python + FastAPI)') {
-                    steps {
-                        dir('ai-engine') {
-                            sh '''
-                                python3 -m venv .venv
-                                . .venv/bin/activate
-                                pip install --upgrade pip
-                                pip install -r requirements.txt
-                                python -m pytest -q
-                            '''
-                        }
-                    }
-                }
-
-                stage('Database Checks') {
-                    steps {
-                        sh '''
-                            test -f database/README.md
-                            test -f database/indexes/create-indexes.mongodb.js
-                            test -f database/seeds/seed-finwise.mongodb.js
-                        '''
-                    }
+                dir(env.REPO) {
+                    sh 'docker build --target test -t finwise-frontend:test ./frontend'
                 }
             }
         }
 
-        stage('Docker Build') {
+        stage('Backend') {
+            steps {
+                dir(env.REPO) {
+                    sh 'docker build --target test -t finwise-backend:test ./backend'
+                }
+            }
+        }
+
+        stage('AI Engine') {
+            steps {
+                dir(env.REPO) {
+                    sh 'docker build --target test -t finwise-ai:test ./ai-engine'
+                }
+            }
+        }
+
+        stage('Docker images') {
+            steps {
+                dir(env.REPO) {
+                    sh 'docker compose -f docker/docker-compose.yml build'
+                }
+            }
+        }
+
+        stage('Start stack') {
+            steps {
+                dir(env.REPO) {
+                    sh 'docker compose -f docker/docker-compose.yml up -d --wait'
+                }
+            }
+        }
+
+        stage('Smoke') {
             steps {
                 sh '''
-                    docker compose -f docker/docker-compose.yml build
-                    docker tag finwise-frontend:latest ${IMAGE_REGISTRY}/finwise-frontend:${IMAGE_TAG}
-                    docker tag finwise-backend:latest ${IMAGE_REGISTRY}/finwise-backend:${IMAGE_TAG}
-                    docker tag finwise-ai:latest ${IMAGE_REGISTRY}/finwise-ai:${IMAGE_TAG}
+                    if curl -fsS http://localhost:3000/ -o /dev/null 2>/dev/null; then
+                      HOST=localhost
+                    else
+                      HOST=host.docker.internal
+                    fi
+                    curl -fsS "http://${HOST}:3000/" -o /dev/null
+                    curl -fsS "http://${HOST}:4000/api/v1/health"
+                    echo
+                    curl -fsS "http://${HOST}:8000/health"
+                    echo
                 '''
             }
         }
 
         stage('Push Docker Images') {
-            when {
-                expression { return params.PUSH_IMAGES }
-            }
+            when { expression { return params.PUSH_IMAGES } }
             steps {
                 withCredentials([usernamePassword(
                     credentialsId: 'dockerhub-creds',
@@ -120,6 +88,9 @@ pipeline {
                 )]) {
                     sh '''
                         echo "$DOCKER_PASS" | docker login -u "$DOCKER_USER" --password-stdin
+                        docker tag finwise-frontend:local ${IMAGE_REGISTRY}/finwise-frontend:${IMAGE_TAG}
+                        docker tag finwise-backend:local ${IMAGE_REGISTRY}/finwise-backend:${IMAGE_TAG}
+                        docker tag finwise-ai:local ${IMAGE_REGISTRY}/finwise-ai:${IMAGE_TAG}
                         docker push ${IMAGE_REGISTRY}/finwise-frontend:${IMAGE_TAG}
                         docker push ${IMAGE_REGISTRY}/finwise-backend:${IMAGE_TAG}
                         docker push ${IMAGE_REGISTRY}/finwise-ai:${IMAGE_TAG}
@@ -127,34 +98,10 @@ pipeline {
                 }
             }
         }
-
-        stage('Deploy to Kubernetes') {
-            when {
-                expression { return params.DEPLOY_K8S }
-            }
-            steps {
-                withCredentials([file(credentialsId: 'kubeconfig-creds', variable: 'KUBECONFIG')]) {
-                    sh '''
-                        if [ -d k8s ]; then
-                            kubectl apply -f k8s/
-                        else
-                            echo "No k8s/ manifests directory found yet; skipping kubectl apply."
-                        fi
-                    '''
-                }
-            }
-        }
     }
 
     post {
-        success {
-            echo "FinWise AI pipeline succeeded for tag ${IMAGE_TAG}."
-        }
-        failure {
-            echo "FinWise AI pipeline failed. Check stage logs above."
-        }
-        always {
-            cleanWs(deleteDirs: true, notFailBuild: true)
-        }
+        success { echo 'FinWise pipeline succeeded.' }
+        failure { echo 'FinWise pipeline failed. Check the stage logs.' }
     }
 }
