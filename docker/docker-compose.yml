@@ -1,8 +1,7 @@
-# FinWise AI – local infrastructure (Member 4)
-# MongoDB for development. Backend/AI/frontend services can be added later.
+# FinWise AI – Full-stack Docker Compose (MongoDB, AI Engine, Backend, Frontend)
 #
 # Usage (from repo root):
-#   docker compose -f docker/docker-compose.yml up -d
+#   docker compose -f docker/docker-compose.yml up -d --build
 #   .\docker\setup-mongo.ps1
 
 services:
@@ -13,13 +12,62 @@ services:
       - "27017:27017"
     volumes:
       - finwise-mongo-data:/data/db
-    # Light TCP check — full mongosh ping is too slow for Docker health timeouts on Windows
     healthcheck:
       test: ["CMD-SHELL", "echo 'db.runCommand({ ping: 1 })' | mongosh --quiet"]
       interval: 30s
       timeout: 20s
       retries: 5
       start_period: 60s
+    restart: unless-stopped
+
+  ai-engine:
+    build:
+      context: ../ai-engine
+      dockerfile: Dockerfile
+    image: finwise-ai:latest
+    container_name: finwise-ai-engine
+    ports:
+      - "8000:8000"
+    environment:
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      LLM_API_KEY: ${LLM_API_KEY:-}
+      LLM_MODEL: ${LLM_MODEL:-gemini-2.5-flash}
+    restart: unless-stopped
+
+  backend:
+    build:
+      context: ../backend
+      dockerfile: Dockerfile
+    image: finwise-backend:latest
+    container_name: finwise-backend
+    ports:
+      - "4000:4000"
+    depends_on:
+      mongo:
+        condition: service_healthy
+      ai-engine:
+        condition: service_started
+    environment:
+      MONGODB_URI: mongodb://mongo:27017/finwise
+      BACKEND_PORT: 4000
+      AI_ENGINE_BASE_URL: http://ai-engine:8000
+      JWT_SECRET: ${JWT_SECRET:-finwise-dev-only-jwt-secret-key-please-override-in-production-32bytes}
+      CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS:-http://localhost:3000,http://localhost:5173}
+    restart: unless-stopped
+
+  frontend:
+    build:
+      context: ../frontend
+      dockerfile: Dockerfile
+      args:
+        VITE_API_BASE_URL: ${VITE_API_BASE_URL:-http://localhost:4000/api/v1}
+        VITE_USE_MOCKS: "false"
+    image: finwise-frontend:latest
+    container_name: finwise-frontend
+    ports:
+      - "3000:80"
+    depends_on:
+      - backend
     restart: unless-stopped
 
 volumes:
