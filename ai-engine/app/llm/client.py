@@ -5,7 +5,7 @@ from dotenv import load_dotenv
 
 load_dotenv()
 
-
+#Google Gemini (google-genai) wrapper.
 class LLMClient:
     """Thin wrapper around Google Gemini so the provider can be swapped easily."""
 

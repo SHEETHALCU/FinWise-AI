@@ -8,7 +8,10 @@ FROM deps AS test
 RUN npm test
 
 FROM deps AS build
-ENV VITE_USE_MOCKS=true
+ARG VITE_API_BASE_URL=http://localhost:4000/api/v1
+ARG VITE_USE_MOCKS=true
+ENV VITE_API_BASE_URL=$VITE_API_BASE_URL
+ENV VITE_USE_MOCKS=$VITE_USE_MOCKS
 RUN npm run build
 
 FROM nginx:1.27-alpine AS runtime

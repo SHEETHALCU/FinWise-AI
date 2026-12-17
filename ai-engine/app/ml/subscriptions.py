@@ -1,10 +1,21 @@
 from collections import defaultdict
 from datetime import timedelta
 import re
+from difflib import SequenceMatcher
 from statistics import mean, stdev
 from typing import Literal
 
-from rapidfuzz import fuzz
+try:
+    from rapidfuzz import fuzz
+except ImportError:
+    class _FuzzFallback:
+        @staticmethod
+        def token_sort_ratio(a: str, b: str) -> float:
+            sa = " ".join(sorted(a.lower().split()))
+            sb = " ".join(sorted(b.lower().split()))
+            return SequenceMatcher(None, sa, sb).ratio() * 100.0
+
+    fuzz = _FuzzFallback()
 
 from app.schemas import (
     DetectedSubscription,
@@ -43,8 +54,22 @@ CATEGORY_KEYWORDS: dict[str, tuple[str, ...]] = {
         "max",
         "youtube",
         "apple tv",
+        "hotstar",
+        "jiohotstar",
+        "sonyliv",
+        "zee5",
+        "jiocinema",
     ),
-    "music_streaming": ("spotify", "apple music", "tidal", "pandora", "deezer"),
+    "music_streaming": (
+        "spotify",
+        "apple music",
+        "tidal",
+        "pandora",
+        "deezer",
+        "gaana",
+        "jiosaavn",
+        "wynk",
+    ),
     "cloud_storage": ("icloud", "google one", "dropbox", "onedrive", "box"),
     "productivity": (
         "notion",
@@ -55,7 +80,8 @@ CATEGORY_KEYWORDS: dict[str, tuple[str, ...]] = {
         "canva",
         "grammarly",
     ),
-    "fitness": ("planet fitness", "equinox", "peloton", "strava", "gym", "fitbit"),
+    "fitness": ("planet fitness", "equinox", "peloton", "strava", "gym", "fitbit", "cultfit", "cult fit"),
+    "telecom_internet": ("jio", "airtel", "act fibernet", "comcast", "xfinity", "verizon"),
     "gaming": ("xbox", "playstation", "nintendo", "steam", "twitch"),
     "news_media": ("nytimes", "wsj", "medium", "substack", "economist"),
 }
@@ -68,7 +94,7 @@ _NOISE_PATTERNS = (
     r"[^a-z0-9\s]",
 )
 
-
+#cleans noisy bank merchant string
 def normalize_merchant(merchant_name: str) -> str:
     """Clean noisy bank merchant strings into a comparable lowercase name."""
     cleaned = merchant_name.lower().strip()
@@ -77,7 +103,7 @@ def normalize_merchant(merchant_name: str) -> str:
     cleaned = re.sub(r"\s+", " ", cleaned).strip()
     return cleaned or merchant_name.lower().strip()
 
-
+#fuzzy string clustering via rapidfuzz.fuzz.token_sort_ratio.
 def cluster_merchants(
     merchant_names: list[str], similarity_threshold: int = 82
 ) -> dict[str, str]:
@@ -99,7 +125,7 @@ def cluster_merchants(
 
     return mapping
 
-
+#maps merchants to service categories (video_streaming, music_streaming, cloud_storage, etc.) to find duplicates.
 def classify_service_category(canonical_merchant: str) -> str:
     """Classify a subscription into a functional category for duplicate detection."""
     lower = canonical_merchant.lower()
@@ -108,7 +134,7 @@ def classify_service_category(canonical_merchant: str) -> str:
             return category
     return "other"
 
-
+#_infer_cadence & _assess_forgotten_risk — detects weekly/biweekly/monthly/quarterly/yearly billing cycles and forgotten-subscription risk.
 def _infer_cadence(deltas: list[int]) -> tuple[CadenceType | None, float]:
     """Determine billing cadence and regularity score from sorted date deltas."""
     if not deltas:
@@ -141,7 +167,7 @@ def _assess_forgotten_risk(
         return "medium"
     return "low"
 
-
+#main pipeline combining all of the above.
 def detect_subscriptions(transactions: list[Transaction]) -> SubscriptionDetectResponse:
     """Identify recurring, forgotten-risk, and duplicate subscriptions."""
     debits = [tx for tx in transactions if tx.tx_type == "debit" and tx.amount > 0]

@@ -1,5 +1,5 @@
-import { createContext, useContext, useMemo, useState } from 'react';
-import { authApi } from '../services/apiClient';
+import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import { authApi, USE_MOCKS } from '../services/apiClient';
 
 const AuthContext = createContext(null);
 
@@ -37,32 +37,70 @@ export function AuthProvider({ children }) {
     return res.user;
   };
 
-  const logout = () => {
+  const logout = useCallback(() => {
     localStorage.removeItem(TOKEN_KEY);
     localStorage.removeItem(USER_KEY);
     setToken(null);
     setUser(null);
-  };
+  }, []);
 
-  const updateUser = (nextFields) => {
+  useEffect(() => {
+    const handleUnauthorized = () => {
+      logout();
+    };
+    window.addEventListener('finwise:unauthorized', handleUnauthorized);
+    return () => {
+      window.removeEventListener('finwise:unauthorized', handleUnauthorized);
+    };
+  }, [logout]);
+
+  useEffect(() => {
+    if (USE_MOCKS || !token) return;
+    let active = true;
+    authApi
+      .getCurrentUser()
+      .then((profile) => {
+        if (!active || !profile) return;
+        setUser(profile);
+        localStorage.setItem(USER_KEY, JSON.stringify(profile));
+      })
+      .catch(() => {
+        // 401 is handled globally via finwise:unauthorized; transient network errors preserve session
+      });
+    return () => {
+      active = false;
+    };
+  }, [token]);
+
+  const updateUser = useCallback((nextFields) => {
     setUser((prev) => {
-      const updated = { ...(prev || {}), ...nextFields };
+      const mergedSettings = nextFields?.settings
+        ? { ...(prev?.settings || {}), ...nextFields.settings }
+        : prev?.settings;
+      const updated = {
+        ...(prev || {}),
+        ...nextFields,
+        ...(mergedSettings ? { settings: mergedSettings } : {}),
+      };
       localStorage.setItem(USER_KEY, JSON.stringify(updated));
       return updated;
     });
-  };
+  }, []);
+
+  const currency = user?.settings?.currency || 'USD';
 
   const value = useMemo(
     () => ({
       token,
       user,
+      currency,
       isAuthenticated: Boolean(token && user),
       login,
       register,
       logout,
       updateUser,
     }),
-    [token, user]
+    [token, user, currency, logout, updateUser]
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

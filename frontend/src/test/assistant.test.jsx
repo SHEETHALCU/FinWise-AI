@@ -292,4 +292,30 @@ describe('AI Assistant improvements (Stage 2)', () => {
     });
     expect(screen.getAllByText('Check my budget')).toHaveLength(1);
   });
+
+  it('greets the logged-in user by name and respects their currency preference', async () => {
+    localStorage.setItem('finwise_token', 'mock-token');
+    localStorage.setItem(
+      'finwise_user',
+      JSON.stringify({
+        id: 'usr_202',
+        name: 'Sheethal Rao',
+        email: 'sheethal@finwise.ai',
+        settings: { currency: 'INR' },
+      })
+    );
+
+    render(
+      <AuthProvider>
+        <MemoryRouter initialEntries={['/assistant']}>
+          <AppRoutes />
+        </MemoryRouter>
+      </AuthProvider>
+    );
+
+    await waitFor(() => {
+      expect(screen.getByText(/Hi Sheethal Rao!/i)).toBeInTheDocument();
+    });
+    expect(screen.getByText(/₹137\.95\/month \(₹1,655\.40\/year\)/i)).toBeInTheDocument();
+  });
 });

@@ -9,7 +9,7 @@ import org.springframework.data.mongodb.repository.MongoRepository;
 
 public interface SubscriptionRepository extends MongoRepository<SubscriptionDocument, ObjectId> {
 
-    List<SubscriptionDocument> findByUserIdOrderByNextRenewalAsc(ObjectId userId);
+    List<SubscriptionDocument> findByUserIdOrderByNextRenewalDateAsc(ObjectId userId);
 
     List<SubscriptionDocument> findByUserIdAndStatus(ObjectId userId, SubscriptionStatus status);
 

@@ -190,7 +190,7 @@ class SavingsGoal(BaseModel):
     """User savings target."""
 
     name: str
-    target_amount: float = Field(gt=0)
+    target_amount: float = Field(ge=0)
     current_amount: float = Field(ge=0, default=0.0)
     target_months: int = Field(gt=0, default=12)
 
@@ -199,7 +199,7 @@ class BudgetRecommendRequest(BaseModel):
     """Request payload for personalized budget and savings recommendations."""
 
     transactions: list[Transaction]
-    monthly_income: Optional[float] = Field(default=None, gt=0)
+    monthly_income: Optional[float] = Field(default=None, ge=0)
     debts: list[DebtItem] = []
     goals: list[SavingsGoal] = []
 
@@ -244,7 +244,7 @@ class AssistantChatRequest(BaseModel):
     message: Optional[str] = None
     context: Optional[dict] = None
     transactions: list[Transaction] = []
-    monthly_income: Optional[float] = Field(default=None, gt=0)
+    monthly_income: Optional[float] = Field(default=None, ge=0)
     debts: list[DebtItem] = []
     goals: list[SavingsGoal] = []
 

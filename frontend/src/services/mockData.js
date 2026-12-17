@@ -1,5 +1,5 @@
 import { buildMonthlyCashflow, calculateSubscriptionSummary } from '../utils/finance';
-import { formatExactCurrency } from '../utils/formatters';
+import { formatCurrency, formatExactCurrency } from '../utils/formatters';
 
 export const MOCK_USER = {
   id: 'usr_101',
@@ -284,13 +284,17 @@ export const MONTHLY_CASHFLOW = buildMonthlyCashflow(
   'Dec'
 );
 
-function formatPlanNames(plans) {
-  return plans.map((s) => `${s.name} (${formatExactCurrency(s.amount)}/mo)`).join(', ');
+function formatPlanNames(plans, currency = 'USD') {
+  return plans
+    .map((s) => `${s.name} (${formatExactCurrency(s.amount, currency)}/mo)`)
+    .join(', ');
 }
 
 export function buildInitialAssistantGreeting(
   subscriptions = INITIAL_SUBSCRIPTIONS,
-  budgets = INITIAL_BUDGETS
+  budgets = INITIAL_BUDGETS,
+  userName = '',
+  currency = 'USD'
 ) {
   const summary = calculateSubscriptionSummary(subscriptions);
   const unusedPlans = subscriptions.filter((s) => s.status === 'unused');
@@ -300,21 +304,23 @@ export function buildInitialAssistantGreeting(
   const overrunPct = (((summary.monthlySpend - subBudgetLimit) / subBudgetLimit) * 100).toFixed(1);
 
   const planWord = summary.flaggedCount === 1 ? 'plan' : 'plans';
+  const trimmedName = String(userName || '').trim();
+  const greetingPrefix = trimmedName ? `Hi ${trimmedName}!` : 'Hi there!';
 
   const content =
     summary.flaggedCount > 0
-      ? `Hi Aarav! I scanned your recent transactions and subscriptions. You can save **${formatExactCurrency(summary.potentialSavings)}/month (${formatExactCurrency(summary.annualPotentialSavings)}/year)** across ${summary.flaggedCount} flagged ${planWord}: **${summary.unusedCount} unused** (${formatPlanNames(unusedPlans) || 'none'} — **${formatExactCurrency(summary.unusedSavings)}/mo**) and **${summary.duplicateCount} duplicate** (${formatPlanNames(duplicatePlans) || 'none'} — **${formatExactCurrency(summary.duplicateSavings)}/mo**).`
-      : `Hi Aarav! I scanned your recent transactions and subscriptions. All ${summary.activeCount} active subscriptions (${formatExactCurrency(summary.monthlySpend)}/month) are in good shape with no unused or duplicate plans flagged.`;
+      ? `${greetingPrefix} I scanned your recent transactions and subscriptions. You can save **${formatExactCurrency(summary.potentialSavings, currency)}/month (${formatExactCurrency(summary.annualPotentialSavings, currency)}/year)** across ${summary.flaggedCount} flagged ${planWord}: **${summary.unusedCount} unused** (${formatPlanNames(unusedPlans, currency) || 'none'} — **${formatExactCurrency(summary.unusedSavings, currency)}/mo**) and **${summary.duplicateCount} duplicate** (${formatPlanNames(duplicatePlans, currency) || 'none'} — **${formatExactCurrency(summary.duplicateSavings, currency)}/mo**).`
+      : `${greetingPrefix} I scanned your recent transactions and subscriptions. All ${summary.activeCount} active subscriptions (${formatExactCurrency(summary.monthlySpend, currency)}/month) are in good shape with no unused or duplicate plans flagged.`;
 
   const budgetHighlight =
     summary.monthlySpend > subBudgetLimit
-      ? `Subscriptions budget is ${overrunPct}% over target (${formatExactCurrency(summary.monthlySpend)} / $${subBudgetLimit})`
-      : `Subscriptions budget is within target (${formatExactCurrency(summary.monthlySpend)} / $${subBudgetLimit})`;
+      ? `Subscriptions budget is ${overrunPct}% over target (${formatExactCurrency(summary.monthlySpend, currency)} / ${formatCurrency(subBudgetLimit, currency)})`
+      : `Subscriptions budget is within target (${formatExactCurrency(summary.monthlySpend, currency)} / ${formatCurrency(subBudgetLimit, currency)})`;
 
   const highlights =
     summary.flaggedCount > 0
       ? [
-          `Unused savings: ${formatExactCurrency(summary.unusedSavings)}/mo • Duplicate savings: ${formatExactCurrency(summary.duplicateSavings)}/mo`,
+          `Unused savings: ${formatExactCurrency(summary.unusedSavings, currency)}/mo • Duplicate savings: ${formatExactCurrency(summary.duplicateSavings, currency)}/mo`,
           budgetHighlight,
           'Credit card APR (19.99%) should be prioritized over student loan (4.5%)',
         ]

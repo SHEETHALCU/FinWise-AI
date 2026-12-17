@@ -13,5 +13,8 @@ export default defineConfig({
     setupFiles: './src/test/setup.js',
     testTimeout: 20000,
     hookTimeout: 20000,
+    env: {
+      VITE_USE_MOCKS: 'true',
+    },
   },
 });

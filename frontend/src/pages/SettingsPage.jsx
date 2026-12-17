@@ -1,12 +1,14 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
+  AlertCircle,
   Bell,
   CheckCircle2,
   Eye,
   EyeOff,
   Lock,
   LogOut,
+  RotateCcw,
   Save,
   ShieldCheck,
   User,
@@ -14,6 +16,7 @@ import {
 import { useAuth } from '../context/AuthContext';
 import { settingsApi, USE_MOCKS } from '../services/apiClient';
 import { DEFAULT_USER_SETTINGS } from '../services/mockData';
+import { getCurrencySymbol } from '../utils/formatters';
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -25,8 +28,10 @@ const CURRENCY_OPTIONS = [
 ];
 
 export default function SettingsPage() {
-  const { user, updateUser, logout } = useAuth();
+  const { user, currency, updateUser, logout } = useAuth();
+  const currencySymbol = getCurrencySymbol(currency);
   const navigate = useNavigate();
+  const mountedRef = useRef(true);
 
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState('');
@@ -62,28 +67,47 @@ export default function SettingsPage() {
   const [savingPassword, setSavingPassword] = useState(false);
 
   useEffect(() => {
-    let active = true;
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+    };
+  }, []);
+
+  const loadSettings = useCallback(() => {
+    setLoading(true);
+    setLoadError('');
     settingsApi
       .getSettings()
       .then(({ profile, settings }) => {
-        if (!active) return;
+        if (!mountedRef.current) return;
+        const mergedSettings = { ...DEFAULT_USER_SETTINGS, ...(settings || {}) };
         setProfileForm({
           name: profile?.name || user?.name || '',
           email: profile?.email || user?.email || '',
           monthlyIncomeTarget: profile?.monthlyIncomeTarget ?? user?.monthlyIncomeTarget ?? 6200,
         });
-        setPreferences({ ...DEFAULT_USER_SETTINGS, ...(settings || {}) });
+        setPreferences(mergedSettings);
+        updateUser({
+          ...(profile?.name ? { name: profile.name } : {}),
+          ...(profile?.email ? { email: profile.email } : {}),
+          ...(profile?.monthlyIncomeTarget !== undefined
+            ? { monthlyIncomeTarget: profile.monthlyIncomeTarget }
+            : {}),
+          ...(profile?.role ? { role: profile.role } : {}),
+          settings: mergedSettings,
+        });
       })
       .catch((err) => {
-        if (active) setLoadError(err?.message || 'Unable to load settings.');
+        if (mountedRef.current) setLoadError(err?.message || 'Unable to load settings.');
       })
       .finally(() => {
-        if (active) setLoading(false);
+        if (mountedRef.current) setLoading(false);
       });
-    return () => {
-      active = false;
-    };
-  }, []);
+  }, [updateUser]);
+
+  useEffect(() => {
+    loadSettings();
+  }, [loadSettings]);
 
   const initials = (profileForm.name || user?.name || 'FW')
     .split(' ')
@@ -140,6 +164,7 @@ export default function SettingsPage() {
     try {
       const updated = await settingsApi.updatePreferences(preferences);
       setPreferences(updated);
+      updateUser({ settings: updated });
       setPrefStatus({ type: 'success', message: 'Preferences saved successfully.' });
     } catch (err) {
       setPrefStatus({
@@ -204,8 +229,24 @@ export default function SettingsPage() {
   return (
     <>
       {loadError && (
-        <div className="alert-banner alert-danger" role="alert">
-          <span>{loadError}</span>
+        <div
+          className="alert-banner alert-danger"
+          role="alert"
+          style={{ alignItems: 'center', justifyContent: 'space-between' }}
+        >
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+            <AlertCircle size={18} aria-hidden="true" style={{ flexShrink: 0 }} />
+            <span>{loadError}</span>
+          </div>
+          <button
+            type="button"
+            className="btn btn-secondary btn-sm"
+            onClick={loadSettings}
+            disabled={loading}
+          >
+            <RotateCcw size={13} aria-hidden="true" />
+            <span>Retry</span>
+          </button>
         </div>
       )}
 
@@ -275,13 +316,19 @@ export default function SettingsPage() {
                 value={profileForm.email}
                 onChange={(e) => setProfileForm({ ...profileForm, email: e.target.value })}
                 aria-invalid={Boolean(profileErrors.email)}
+                readOnly={!USE_MOCKS}
               />
+              {!USE_MOCKS && (
+                <span style={{ fontSize: 12, color: 'var(--text-muted)' }}>
+                  Account email is read-only in live backend mode.
+                </span>
+              )}
               {profileErrors.email && <span className="field-error">{profileErrors.email}</span>}
             </div>
 
             <div className="form-group">
               <label className="form-label" htmlFor="settings-income-target">
-                Monthly Income Target
+                Monthly Income Target ({currencySymbol})
               </label>
               <input
                 id="settings-income-target"
@@ -460,6 +507,15 @@ export default function SettingsPage() {
             <Lock size={18} color="var(--text-muted)" aria-hidden="true" />
           </div>
 
+          {!USE_MOCKS && (
+            <div className="alert-banner alert-warning" role="note" style={{ marginBottom: 14, padding: 11 }}>
+              <AlertCircle size={16} aria-hidden="true" style={{ flexShrink: 0, marginTop: 2 }} />
+              <span style={{ fontSize: 13 }}>
+                Password updates are not yet supported by the backend API.
+              </span>
+            </div>
+          )}
+
           {passwordStatus.message && (
             <div
               className={`alert-banner alert-${passwordStatus.type}`}
@@ -490,6 +546,7 @@ export default function SettingsPage() {
                   onChange={(e) =>
                     setPasswordForm({ ...passwordForm, currentPassword: e.target.value })
                   }
+                  disabled={!USE_MOCKS || savingPassword}
                   aria-invalid={Boolean(passwordErrors.currentPassword)}
                 />
                 <button
@@ -523,6 +580,7 @@ export default function SettingsPage() {
                   onChange={(e) =>
                     setPasswordForm({ ...passwordForm, newPassword: e.target.value })
                   }
+                  disabled={!USE_MOCKS || savingPassword}
                   aria-invalid={Boolean(passwordErrors.newPassword)}
                 />
                 <button
@@ -553,6 +611,7 @@ export default function SettingsPage() {
                   onChange={(e) =>
                     setPasswordForm({ ...passwordForm, confirmPassword: e.target.value })
                   }
+                  disabled={!USE_MOCKS || savingPassword}
                   aria-invalid={Boolean(passwordErrors.confirmPassword)}
                 />
                 <button
@@ -588,7 +647,7 @@ export default function SettingsPage() {
               <button
                 type="submit"
                 className="btn btn-secondary"
-                disabled={savingPassword}
+                disabled={!USE_MOCKS || savingPassword}
                 style={{ marginLeft: 'auto' }}
               >
                 {savingPassword ? 'Updating...' : 'Update Password'}

@@ -1,6 +1,7 @@
 import { Fragment, useCallback, useEffect, useRef, useState } from 'react';
-import { AlertCircle, Bot, RotateCcw, Send, Sparkles, User } from 'lucide-react';
-import { assistantApi } from '../services/apiClient';
+import { AlertCircle, Bot, Plus, RotateCcw, Send, Sparkles, User } from 'lucide-react';
+import { useAuth } from '../context/AuthContext';
+import { assistantApi, USE_MOCKS } from '../services/apiClient';
 
 const SUGGESTED_PROMPTS = [
   'Which unused subscriptions should I cancel?',
@@ -106,12 +107,14 @@ export function FormattedMessage({ content }) {
 }
 
 export default function AssistantPage() {
+  const { user, currency } = useAuth();
   const [messages, setMessages] = useState([]);
   const [input, setInput] = useState('');
   const [loadingHistory, setLoadingHistory] = useState(true);
   const [loadError, setLoadError] = useState('');
   const [sending, setSending] = useState(false);
   const [sendError, setSendError] = useState(null);
+  const [sessionId, setSessionId] = useState('default');
 
   const sendingRef = useRef(false);
   const messagesEndRef = useRef(null);
@@ -128,7 +131,10 @@ export default function AssistantPage() {
     setLoadingHistory(true);
     setLoadError('');
     try {
-      const history = await assistantApi.getMessages('default');
+      const history = await assistantApi.getMessages('default', {
+        userName: user?.name,
+        currency,
+      });
       if (mountedRef.current) {
         const loaded = history || [];
         setMessages((prev) => {
@@ -147,7 +153,7 @@ export default function AssistantPage() {
         setLoadingHistory(false);
       }
     }
-  }, []);
+  }, [user?.name, currency]);
 
   useEffect(() => {
     loadMessages();
@@ -180,8 +186,13 @@ export default function AssistantPage() {
     }
 
     try {
-      const res = await assistantApi.sendMessage(trimmed);
+      const res = await assistantApi.sendMessage(trimmed, { currency, sessionId });
       if (!mountedRef.current) return;
+      const nextSessionId =
+        res?.assistantMessage?.sessionId || res?.userMessage?.sessionId;
+      if (nextSessionId) {
+        setSessionId(nextSessionId);
+      }
       setMessages((prev) => [
         ...prev.filter((m) => m.id !== targetId),
         res.userMessage,
@@ -212,6 +223,24 @@ export default function AssistantPage() {
     submitPrompt(sendError.prompt, sendError.userMessageId);
   };
 
+  const handleNewChat = async () => {
+    if (sendingRef.current) return;
+    setSendError(null);
+    setLoadError('');
+    try {
+      const created = await assistantApi.createSession('New chat');
+      if (!mountedRef.current) return;
+      if (created?.id) {
+        setSessionId(created.id);
+      }
+      setMessages([]);
+    } catch (err) {
+      if (mountedRef.current) {
+        setLoadError(err?.message || 'Unable to start a new chat session.');
+      }
+    }
+  };
+
   return (
     <div className="card assistant-card">
       <div className="assistant-header">
@@ -238,9 +267,20 @@ export default function AssistantPage() {
           </div>
         </div>
 
-        <span className="badge badge-ai">
-          <Sparkles size={12} aria-hidden="true" /> Context-Aware Mode
-        </span>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+          <button
+            type="button"
+            className="btn btn-secondary btn-sm"
+            onClick={handleNewChat}
+            disabled={sending || loadingHistory}
+          >
+            <Plus size={14} aria-hidden="true" />
+            <span>New Chat</span>
+          </button>
+          <span className="badge badge-ai">
+            <Sparkles size={12} aria-hidden="true" /> Context-Aware Mode
+          </span>
+        </div>
       </div>
 
       <div className="assistant-messages">
@@ -268,6 +308,23 @@ export default function AssistantPage() {
               <RotateCcw size={13} aria-hidden="true" />
               <span>Retry</span>
             </button>
+          </div>
+        )}
+
+        {!loadingHistory && !loadError && messages.length === 0 && (
+          <div className="assistant-msg-row">
+            <div className="assistant-avatar" aria-hidden="true">
+              <Bot size={16} aria-hidden="true" />
+            </div>
+            <div className="assistant-bubble">
+              <div className="assistant-markdown">
+                <p>
+                  {user?.name ? `Hi ${user.name}!` : 'Hi there!'} Ask me about your
+                  transactions, budgets, subscriptions, debts, or savings goals and I will analyze
+                  your live financial data.
+                </p>
+              </div>
+            </div>
           </div>
         )}
 
@@ -303,6 +360,16 @@ export default function AssistantPage() {
                       </li>
                     ))}
                   </ul>
+                )}
+
+                {!isUser && !USE_MOCKS && typeof msg.usedLlm === 'boolean' && (
+                  <div style={{ marginTop: 8, fontSize: 11, color: 'var(--text-muted)' }}>
+                    {msg.usedLlm
+                      ? 'Generated by Gemini AI using your live account data'
+                      : /unavailable/i.test(msg.content || '')
+                      ? 'AI service unavailable — fallback notice'
+                      : 'Verified financial analytics (LLM key not configured)'}
+                  </div>
                 )}
               </div>
             </div>

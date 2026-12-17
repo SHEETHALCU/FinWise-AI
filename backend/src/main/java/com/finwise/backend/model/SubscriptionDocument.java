@@ -10,6 +10,7 @@ import org.springframework.data.annotation.CreatedDate;
 import org.springframework.data.annotation.Id;
 import org.springframework.data.annotation.LastModifiedDate;
 import org.springframework.data.mongodb.core.index.CompoundIndex;
+import org.springframework.data.mongodb.core.index.CompoundIndexes;
 import org.springframework.data.mongodb.core.mapping.Document;
 import org.springframework.data.mongodb.core.mapping.Field;
 import org.springframework.data.mongodb.core.mapping.FieldType;
@@ -18,7 +19,11 @@ import org.springframework.data.mongodb.core.mapping.FieldType;
  * MongoDB document for recurring user subscriptions ("subscriptions" collection).
  */
 @Document(collection = "subscriptions")
-@CompoundIndex(name = "subscriptions_userId_status", def = "{'userId': 1, 'status': 1}")
+@CompoundIndexes({
+        @CompoundIndex(name = "subscriptions_userId_status", def = "{'userId': 1, 'status': 1}"),
+        @CompoundIndex(name = "subscriptions_userId_nextRenewalDate", def = "{'userId': 1, 'nextRenewalDate': 1}"),
+        @CompoundIndex(name = "subscriptions_userId_duplicateOfId", def = "{'userId': 1, 'duplicateOfId': 1}", sparse = true)
+})
 public class SubscriptionDocument {
 
     @Id
@@ -32,10 +37,11 @@ public class SubscriptionDocument {
     private BigDecimal amount;
 
     private BillingCycle billingCycle;
-    private LocalDate nextRenewal;
+    private LocalDate nextRenewalDate;
     private LocalDate lastChargedDate;
     private SubscriptionStatus status = SubscriptionStatus.ACTIVE;
     private String duplicateOf;
+    private ObjectId duplicateOfId;
     private List<ObjectId> sourceTransactionIds = new ArrayList<>();
     private Double confidence;
     private Integer lastUsedDaysAgo;
@@ -98,12 +104,12 @@ public class SubscriptionDocument {
         this.billingCycle = billingCycle;
     }
 
-    public LocalDate getNextRenewal() {
-        return nextRenewal;
+    public LocalDate getNextRenewalDate() {
+        return nextRenewalDate;
     }
 
-    public void setNextRenewal(LocalDate nextRenewal) {
-        this.nextRenewal = nextRenewal;
+    public void setNextRenewalDate(LocalDate nextRenewalDate) {
+        this.nextRenewalDate = nextRenewalDate;
     }
 
     public LocalDate getLastChargedDate() {
@@ -128,6 +134,14 @@ public class SubscriptionDocument {
 
     public void setDuplicateOf(String duplicateOf) {
         this.duplicateOf = duplicateOf;
+    }
+
+    public ObjectId getDuplicateOfId() {
+        return duplicateOfId;
+    }
+
+    public void setDuplicateOfId(ObjectId duplicateOfId) {
+        this.duplicateOfId = duplicateOfId;
     }
 
     public List<ObjectId> getSourceTransactionIds() {

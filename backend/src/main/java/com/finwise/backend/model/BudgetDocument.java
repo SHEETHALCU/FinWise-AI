@@ -7,6 +7,7 @@ import org.springframework.data.annotation.CreatedDate;
 import org.springframework.data.annotation.Id;
 import org.springframework.data.annotation.LastModifiedDate;
 import org.springframework.data.mongodb.core.index.CompoundIndex;
+import org.springframework.data.mongodb.core.index.CompoundIndexes;
 import org.springframework.data.mongodb.core.mapping.Document;
 import org.springframework.data.mongodb.core.mapping.Field;
 import org.springframework.data.mongodb.core.mapping.FieldType;
@@ -15,11 +16,17 @@ import org.springframework.data.mongodb.core.mapping.FieldType;
  * MongoDB document for monthly category budgets ("budgets" collection).
  */
 @Document(collection = "budgets")
-@CompoundIndex(
-        name = "budgets_user_category_period_unique",
-        def = "{'userId': 1, 'category': 1, 'period': 1}",
-        unique = true
-)
+@CompoundIndexes({
+        @CompoundIndex(
+                name = "budgets_user_category_periodKey_unique",
+                def = "{'userId': 1, 'category': 1, 'periodKey': 1}",
+                unique = true
+        ),
+        @CompoundIndex(
+                name = "budgets_userId_periodKey",
+                def = "{'userId': 1, 'periodKey': 1}"
+        )
+})
 public class BudgetDocument {
 
     @Id
@@ -31,6 +38,10 @@ public class BudgetDocument {
     @Field(targetType = FieldType.DECIMAL128)
     private BigDecimal limitAmount;
 
+    @Field(targetType = FieldType.DECIMAL128)
+    private BigDecimal spent = BigDecimal.ZERO;
+
+    private String periodKey;
     private String period;
 
     @CreatedDate
@@ -72,6 +83,22 @@ public class BudgetDocument {
 
     public void setLimitAmount(BigDecimal limitAmount) {
         this.limitAmount = limitAmount;
+    }
+
+    public BigDecimal getSpent() {
+        return spent;
+    }
+
+    public void setSpent(BigDecimal spent) {
+        this.spent = spent;
+    }
+
+    public String getPeriodKey() {
+        return periodKey;
+    }
+
+    public void setPeriodKey(String periodKey) {
+        this.periodKey = periodKey;
     }
 
     public String getPeriod() {

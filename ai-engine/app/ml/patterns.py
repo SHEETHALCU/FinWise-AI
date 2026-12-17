@@ -174,7 +174,7 @@ def analyze_spending_patterns(transactions: list[Transaction]) -> SpendingAnalys
         model_used=model_used,
     )
 
-
+#damped ordinary least squares (OLS) linear trend regression for next-month spend prediction.
 def _forecast_next_month(expense_series: list[float]) -> float:
     """Predict next month's spending using damped ordinary least squares regression."""
     n = len(expense_series)
@@ -200,7 +200,7 @@ def _forecast_next_month(expense_series: list[float]) -> float:
     clamped = max(low_bound, min(high_bound, raw_pred))
     return round(max(0.0, clamped), 2)
 
-
+#_compute_category_trends & _classify_spending_personality — category momentum and behavioral profile classification.
 def _compute_category_trends(
     monthly_cat_expense: dict[str, dict[str, float]],
     all_months: list[str],
@@ -339,7 +339,7 @@ def _detect_unusual_expenses(
 
     return sorted(flagged.values(), key=lambda a: a.z_score, reverse=True), model_used
 
-
+#_run_isolation_forest & _detect_unusual_expenses — IsolationForest outlier detection + Z-score/IQR statistical fallback.
 def _run_isolation_forest(
     debits_with_cat: list[tuple[Transaction, str]],
     global_mean: float,
@@ -379,7 +379,7 @@ def _run_isolation_forest(
             outliers.append((tx, cat, float(score)))
     return outliers
 
-
+#_generate_insights & analyze_spending_patterns — combines trends, weekend/weekday split, forecasts, and insights.
 def _generate_insights(
     category_breakdown: list[CategorySpend],
     category_trends: list[CategoryTrend],

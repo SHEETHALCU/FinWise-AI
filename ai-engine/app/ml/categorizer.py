@@ -16,6 +16,10 @@ _TRAINING_EXAMPLES: list[tuple[str, str]] = [
     ("dominos pizza restaurant", "food"),
     ("subway sandwich cafe", "food"),
     ("walmart grocery produce", "food"),
+    ("swiggy food delivery", "food"),
+    ("zomato restaurant order", "food"),
+    ("blinkit zepto instamart grocery", "food"),
+    ("bigbasket dmart supermarket", "food"),
     # shopping
     ("amazon marketplace order", "shopping"),
     ("target retail store", "shopping"),
@@ -24,6 +28,8 @@ _TRAINING_EXAMPLES: list[tuple[str, str]] = [
     ("nike zara apparel clothing", "shopping"),
     ("apple store hardware", "shopping"),
     ("ebay online shopping", "shopping"),
+    ("flipkart myntra ajio fashion", "shopping"),
+    ("nykaa meesho ecommerce", "shopping"),
     # travel
     ("uber trip rideshare", "travel"),
     ("lyft ride airport", "travel"),
@@ -33,6 +39,8 @@ _TRAINING_EXAMPLES: list[tuple[str, str]] = [
     ("marriott booking stay", "travel"),
     ("shell chevron gas station fuel", "travel"),
     ("metro transit train pass", "travel"),
+    ("ola rapido auto cab", "travel"),
+    ("irctc indigo vistara makemytravel", "travel"),
     # entertainment
     ("netflix streaming subscription", "entertainment"),
     ("spotify premium music", "entertainment"),
@@ -41,6 +49,8 @@ _TRAINING_EXAMPLES: list[tuple[str, str]] = [
     ("amc cinema movie theater", "entertainment"),
     ("steam playstation xbox gaming", "entertainment"),
     ("youtube premium video", "entertainment"),
+    ("hotstar jiohotstar sonyliv zee5", "entertainment"),
+    ("bookmyshow pvr inox movie", "entertainment"),
     # bills
     ("electric power utility bill", "bills"),
     ("water sewer municipal utility", "bills"),
@@ -49,11 +59,15 @@ _TRAINING_EXAMPLES: list[tuple[str, str]] = [
     ("icloud google one cloud storage", "bills"),
     ("rent apartment lease", "bills"),
     ("geico auto insurance", "bills"),
+    ("jio airtel vi mobile recharge", "bills"),
+    ("bescom tata power act fibernet", "bills"),
     # healthcare
     ("cvs walgreens pharmacy medicine", "healthcare"),
     ("hospital clinic doctor visit", "healthcare"),
     ("dental care orthodontist", "healthcare"),
     ("planet fitness gym membership", "healthcare"),
+    ("apollo pharmacy pharmeasy 1mg", "healthcare"),
+    ("cultfit fitness wellness", "healthcare"),
     # income
     ("payroll salary direct deposit", "income"),
     ("acme corp payroll", "income"),
@@ -115,7 +129,7 @@ class _PurePythonNaiveBayesClassifier:
 
         return results
 
-
+#_get_classifier — trains and caches a scikit-learn TfidfVectorizer + LogisticRegression pipeline (with _PurePythonNaiveBayesClassifier fallback if compiled DLLs are blocked).
 @lru_cache(maxsize=1)
 def _get_classifier():
     """Train and cache a TF-IDF + LogisticRegression classifier (with pure-Python fallback)."""
@@ -137,7 +151,7 @@ def _get_classifier():
     except (ImportError, OSError):
         return _PurePythonNaiveBayesClassifier().fit(texts, labels)
 
-
+#predict_category & categorize_transactions — predicts food, shopping, travel, entertainment, bills, healthcare, income, or other with confidence scores.
 def predict_category(tx: Transaction) -> tuple[str, float]:
     """Predict category and confidence for a single transaction."""
     if tx.category:

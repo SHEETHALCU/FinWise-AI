@@ -1,6 +1,7 @@
 package com.finwise.backend.repository;
 
 import com.finwise.backend.model.TransactionDocument;
+import com.finwise.backend.model.TransactionType;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
@@ -13,6 +14,22 @@ public interface TransactionRepository extends MongoRepository<TransactionDocume
 
     List<TransactionDocument> findByUserIdAndDateBetweenOrderByDateDesc(
             ObjectId userId,
+            LocalDate from,
+            LocalDate to
+    );
+
+    List<TransactionDocument> findByUserIdAndTypeAndCategoryIgnoreCaseAndDateBetween(
+            ObjectId userId,
+            TransactionType type,
+            String category,
+            LocalDate from,
+            LocalDate to
+    );
+
+    List<TransactionDocument> findByUserIdAndTypeAndCategoryAndDateBetween(
+            ObjectId userId,
+            TransactionType type,
+            String category,
             LocalDate from,
             LocalDate to
     );

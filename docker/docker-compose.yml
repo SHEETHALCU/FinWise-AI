@@ -1,8 +1,7 @@
-# FinWise AI — full local stack
+# FinWise AI — MongoDB, backend, AI engine, and frontend.
 # From repo root:
 #   docker compose -f docker/docker-compose.yml up -d --build
-#
-# Mongo only (indexes + seed script):
+# Mongo only:
 #   powershell -ExecutionPolicy Bypass -File .\docker\setup-mongo.ps1
 
 services:

@@ -1,16 +1,23 @@
-// FinWise AI pipeline. The agent needs Docker (see docker/jenkins).
-// Stages match the GitHub Actions workflow ".github/workflows/ci.yml".
+// FinWise AI pipeline. Jenkins agent needs Docker (see docker/jenkins).
+// Inside the Jenkins container the repo is mounted at /finwise.
 
 pipeline {
     agent any
 
-    environment {
-        REPO = "${fileExists('/finwise') ? '/finwise' : '.'}"
-    }
-
     options {
         timestamps()
         disableConcurrentBuilds()
+        buildDiscarder(logRotator(numToKeepStr: '10'))
+    }
+
+    parameters {
+        booleanParam(name: 'PUSH_IMAGES', defaultValue: false, description: 'Push images (needs dockerhub-creds)')
+        string(name: 'IMAGE_REGISTRY', defaultValue: 'docker.io/finwise', description: 'Registry prefix')
+    }
+
+    environment {
+        REPO = "${fileExists('/finwise/Jenkinsfile') ? '/finwise' : '.'}"
+        IMAGE_TAG = "${env.BUILD_NUMBER ?: 'local'}"
     }
 
     stages {
@@ -70,5 +77,31 @@ pipeline {
                 '''
             }
         }
+
+        stage('Push Docker Images') {
+            when { expression { return params.PUSH_IMAGES } }
+            steps {
+                withCredentials([usernamePassword(
+                    credentialsId: 'dockerhub-creds',
+                    usernameVariable: 'DOCKER_USER',
+                    passwordVariable: 'DOCKER_PASS'
+                )]) {
+                    sh '''
+                        echo "$DOCKER_PASS" | docker login -u "$DOCKER_USER" --password-stdin
+                        docker tag finwise-frontend:local ${IMAGE_REGISTRY}/finwise-frontend:${IMAGE_TAG}
+                        docker tag finwise-backend:local ${IMAGE_REGISTRY}/finwise-backend:${IMAGE_TAG}
+                        docker tag finwise-ai:local ${IMAGE_REGISTRY}/finwise-ai:${IMAGE_TAG}
+                        docker push ${IMAGE_REGISTRY}/finwise-frontend:${IMAGE_TAG}
+                        docker push ${IMAGE_REGISTRY}/finwise-backend:${IMAGE_TAG}
+                        docker push ${IMAGE_REGISTRY}/finwise-ai:${IMAGE_TAG}
+                    '''
+                }
+            }
+        }
+    }
+
+    post {
+        success { echo 'FinWise pipeline succeeded.' }
+        failure { echo 'FinWise pipeline failed. Check the stage logs.' }
     }
 }
