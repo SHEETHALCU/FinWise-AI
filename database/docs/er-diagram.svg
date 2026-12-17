@@ -1,0 +1,177 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="1680" height="1180" viewBox="0 0 1680 1180">
+  <rect width="1680" height="1180" fill="#f4f7fb"/>
+  <text x="48" y="48" font-family="Segoe UI, Arial, sans-serif" font-size="28" font-weight="700" fill="#0f172a">FinWise AI — database ER diagram</text>
+  <text x="48" y="76" font-family="Segoe UI, Arial, sans-serif" font-size="14" fill="#475569">MongoDB database finwise · contract v2.1 · eight collections · ObjectId references</text>
+
+  <g font-family="Segoe UI, Arial, sans-serif" font-size="13" fill="#334155">
+    <line x1="48" y1="108" x2="108" y2="108" stroke="#0f766e" stroke-width="2"/>
+    <text x="116" y="112">Solid line = ObjectId reference</text>
+    <line x1="340" y1="108" x2="400" y2="108" stroke="#b45309" stroke-width="2" stroke-dasharray="6 4"/>
+    <text x="408" y="112">Dashed = logical link (budget spent is recomputed from expenses, not a stored foreign key)</text>
+    <text x="1180" y="112">PK primary key · FK foreign key · UK unique</text>
+  </g>
+
+  <!-- users -->
+  <g>
+    <rect x="690" y="430" width="300" height="292" rx="10" fill="#ffffff" stroke="#0f766e" stroke-width="2"/>
+    <rect x="690" y="430" width="300" height="36" rx="10" fill="#0f766e"/>
+    <rect x="690" y="454" width="300" height="12" fill="#0f766e"/>
+    <text x="840" y="454" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="16" font-weight="700" fill="#ffffff">users</text>
+    <text x="706" y="490" font-family="Consolas, monospace" font-size="13" fill="#0f172a">_id  PK  ObjectId</text>
+    <text x="706" y="512" font-family="Consolas, monospace" font-size="13" fill="#0f172a">email  UK  string</text>
+    <text x="706" y="534" font-family="Consolas, monospace" font-size="13" fill="#334155">passwordHash  string</text>
+    <text x="706" y="556" font-family="Consolas, monospace" font-size="13" fill="#334155">name  string</text>
+    <text x="706" y="578" font-family="Consolas, monospace" font-size="13" fill="#334155">role  user | admin</text>
+    <text x="706" y="600" font-family="Consolas, monospace" font-size="13" fill="#334155">plan  string</text>
+    <text x="706" y="622" font-family="Consolas, monospace" font-size="13" fill="#334155">monthlyIncomeTarget  Decimal128</text>
+    <text x="706" y="644" font-family="Consolas, monospace" font-size="13" fill="#334155">preferences  object</text>
+    <text x="706" y="666" font-family="Consolas, monospace" font-size="13" fill="#334155">createdAt, updatedAt  Date</text>
+    <text x="706" y="698" font-family="Segoe UI, Arial, sans-serif" font-size="12" fill="#0f766e">1 user owns many documents</text>
+  </g>
+
+  <!-- transactions -->
+  <g>
+    <rect x="40" y="250" width="320" height="250" rx="10" fill="#ffffff" stroke="#1d4ed8" stroke-width="2"/>
+    <rect x="40" y="250" width="320" height="36" rx="10" fill="#1d4ed8"/>
+    <rect x="40" y="274" width="320" height="12" fill="#1d4ed8"/>
+    <text x="200" y="274" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="16" font-weight="700" fill="#ffffff">transactions</text>
+    <text x="56" y="310" font-family="Consolas, monospace" font-size="13" fill="#0f172a">_id  PK  ObjectId</text>
+    <text x="56" y="332" font-family="Consolas, monospace" font-size="13" fill="#1d4ed8">userId  FK  → users</text>
+    <text x="56" y="354" font-family="Consolas, monospace" font-size="13" fill="#334155">merchant, notes  string</text>
+    <text x="56" y="376" font-family="Consolas, monospace" font-size="13" fill="#334155">category  string</text>
+    <text x="56" y="398" font-family="Consolas, monospace" font-size="13" fill="#334155">type  income | expense</text>
+    <text x="56" y="420" font-family="Consolas, monospace" font-size="13" fill="#334155">amount  Decimal128</text>
+    <text x="56" y="442" font-family="Consolas, monospace" font-size="13" fill="#334155">date  Date (UTC midnight)</text>
+    <text x="56" y="464" font-family="Consolas, monospace" font-size="13" fill="#334155">createdAt, updatedAt  Date</text>
+  </g>
+
+  <!-- subscriptions -->
+  <g>
+    <rect x="40" y="620" width="360" height="292" rx="10" fill="#ffffff" stroke="#7c3aed" stroke-width="2"/>
+    <rect x="40" y="620" width="360" height="36" rx="10" fill="#7c3aed"/>
+    <rect x="40" y="644" width="360" height="12" fill="#7c3aed"/>
+    <text x="220" y="644" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="16" font-weight="700" fill="#ffffff">subscriptions</text>
+    <text x="56" y="680" font-family="Consolas, monospace" font-size="13" fill="#0f172a">_id  PK  ObjectId</text>
+    <text x="56" y="702" font-family="Consolas, monospace" font-size="13" fill="#1d4ed8">userId  FK  → users</text>
+    <text x="56" y="724" font-family="Consolas, monospace" font-size="13" fill="#334155">name, category  string</text>
+    <text x="56" y="746" font-family="Consolas, monospace" font-size="13" fill="#334155">amount  Decimal128</text>
+    <text x="56" y="768" font-family="Consolas, monospace" font-size="13" fill="#334155">billingCycle  enum</text>
+    <text x="56" y="790" font-family="Consolas, monospace" font-size="13" fill="#334155">nextRenewalDate, lastChargedDate</text>
+    <text x="56" y="812" font-family="Consolas, monospace" font-size="13" fill="#334155">status  active|unused|duplicate|cancelled</text>
+    <text x="56" y="834" font-family="Consolas, monospace" font-size="13" fill="#7c3aed">duplicateOfId  FK  → subscriptions</text>
+    <text x="56" y="856" font-family="Consolas, monospace" font-size="13" fill="#1d4ed8">sourceTransactionIds[]  FK</text>
+    <text x="56" y="878" font-family="Consolas, monospace" font-size="13" fill="#334155">confidence, aiInsight, timestamps</text>
+  </g>
+
+  <!-- budgets -->
+  <g>
+    <rect x="660" y="820" width="340" height="230" rx="10" fill="#ffffff" stroke="#b45309" stroke-width="2"/>
+    <rect x="660" y="820" width="340" height="36" rx="10" fill="#b45309"/>
+    <rect x="660" y="844" width="340" height="12" fill="#b45309"/>
+    <text x="830" y="844" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="16" font-weight="700" fill="#ffffff">budgets</text>
+    <text x="676" y="880" font-family="Consolas, monospace" font-size="13" fill="#0f172a">_id  PK  ObjectId</text>
+    <text x="676" y="902" font-family="Consolas, monospace" font-size="13" fill="#1d4ed8">userId  FK  → users</text>
+    <text x="676" y="924" font-family="Consolas, monospace" font-size="13" fill="#334155">category  string</text>
+    <text x="676" y="946" font-family="Consolas, monospace" font-size="13" fill="#334155">limitAmount, spent  Decimal128</text>
+    <text x="676" y="968" font-family="Consolas, monospace" font-size="13" fill="#334155">periodKey  YYYY-MM  (unique with user+category)</text>
+    <text x="676" y="990" font-family="Consolas, monospace" font-size="13" fill="#334155">period, createdAt, updatedAt</text>
+    <text x="676" y="1022" font-family="Segoe UI, Arial, sans-serif" font-size="12" fill="#b45309">spent = sum of matching expense transactions</text>
+  </g>
+
+  <!-- debts -->
+  <g>
+    <rect x="1320" y="250" width="320" height="250" rx="10" fill="#ffffff" stroke="#be123c" stroke-width="2"/>
+    <rect x="1320" y="250" width="320" height="36" rx="10" fill="#be123c"/>
+    <rect x="1320" y="274" width="320" height="12" fill="#be123c"/>
+    <text x="1480" y="274" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="16" font-weight="700" fill="#ffffff">debts</text>
+    <text x="1336" y="310" font-family="Consolas, monospace" font-size="13" fill="#0f172a">_id  PK  ObjectId</text>
+    <text x="1336" y="332" font-family="Consolas, monospace" font-size="13" fill="#1d4ed8">userId  FK  → users</text>
+    <text x="1336" y="354" font-family="Consolas, monospace" font-size="13" fill="#334155">name, lender  string</text>
+    <text x="1336" y="376" font-family="Consolas, monospace" font-size="13" fill="#334155">principal, balance  Decimal128</text>
+    <text x="1336" y="398" font-family="Consolas, monospace" font-size="13" fill="#334155">interestRate, minimumPayment</text>
+    <text x="1336" y="420" font-family="Consolas, monospace" font-size="13" fill="#334155">dueDate  Date</text>
+    <text x="1336" y="442" font-family="Consolas, monospace" font-size="13" fill="#334155">createdAt, updatedAt  Date</text>
+  </g>
+
+  <!-- financial_goals -->
+  <g>
+    <rect x="1280" y="820" width="360" height="230" rx="10" fill="#ffffff" stroke="#047857" stroke-width="2"/>
+    <rect x="1280" y="820" width="360" height="36" rx="10" fill="#047857"/>
+    <rect x="1280" y="844" width="360" height="12" fill="#047857"/>
+    <text x="1460" y="844" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="16" font-weight="700" fill="#ffffff">financial_goals</text>
+    <text x="1296" y="880" font-family="Consolas, monospace" font-size="13" fill="#0f172a">_id  PK  ObjectId</text>
+    <text x="1296" y="902" font-family="Consolas, monospace" font-size="13" fill="#1d4ed8">userId  FK  → users</text>
+    <text x="1296" y="924" font-family="Consolas, monospace" font-size="13" fill="#334155">title  string</text>
+    <text x="1296" y="946" font-family="Consolas, monospace" font-size="13" fill="#334155">targetAmount, currentAmount</text>
+    <text x="1296" y="968" font-family="Consolas, monospace" font-size="13" fill="#334155">monthlyContribution  Decimal128</text>
+    <text x="1296" y="990" font-family="Consolas, monospace" font-size="13" fill="#334155">deadline, createdAt, updatedAt</text>
+  </g>
+
+  <!-- assistant_sessions -->
+  <g>
+    <rect x="1040" y="150" width="300" height="168" rx="10" fill="#ffffff" stroke="#0369a1" stroke-width="2"/>
+    <rect x="1040" y="150" width="300" height="36" rx="10" fill="#0369a1"/>
+    <rect x="1040" y="174" width="300" height="12" fill="#0369a1"/>
+    <text x="1190" y="174" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="16" font-weight="700" fill="#ffffff">assistant_sessions</text>
+    <text x="1056" y="210" font-family="Consolas, monospace" font-size="13" fill="#0f172a">_id  PK  ObjectId</text>
+    <text x="1056" y="232" font-family="Consolas, monospace" font-size="13" fill="#1d4ed8">userId  FK  → users</text>
+    <text x="1056" y="254" font-family="Consolas, monospace" font-size="13" fill="#334155">title  string</text>
+    <text x="1056" y="276" font-family="Consolas, monospace" font-size="13" fill="#334155">createdAt, updatedAt  Date</text>
+  </g>
+
+  <!-- assistant_messages -->
+  <g>
+    <rect x="1040" y="560" width="320" height="210" rx="10" fill="#ffffff" stroke="#0369a1" stroke-width="2"/>
+    <rect x="1040" y="560" width="320" height="36" rx="10" fill="#0369a1"/>
+    <rect x="1040" y="584" width="320" height="12" fill="#0369a1"/>
+    <text x="1200" y="584" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="16" font-weight="700" fill="#ffffff">assistant_messages</text>
+    <text x="1056" y="620" font-family="Consolas, monospace" font-size="13" fill="#0f172a">_id  PK  ObjectId</text>
+    <text x="1056" y="642" font-family="Consolas, monospace" font-size="13" fill="#1d4ed8">userId  FK  → users</text>
+    <text x="1056" y="664" font-family="Consolas, monospace" font-size="13" fill="#0369a1">sessionId  FK  → sessions</text>
+    <text x="1056" y="686" font-family="Consolas, monospace" font-size="13" fill="#334155">role  user | assistant</text>
+    <text x="1056" y="708" font-family="Consolas, monospace" font-size="13" fill="#334155">content, highlights[]</text>
+    <text x="1056" y="730" font-family="Consolas, monospace" font-size="13" fill="#334155">usedLlm, createdAt</text>
+  </g>
+
+  <!-- relationship lines -->
+  <g fill="none" stroke="#0f766e" stroke-width="2" font-family="Segoe UI, Arial, sans-serif" font-size="12">
+    <path d="M360 375 H520 V520 H690" stroke="#1d4ed8"/>
+    <text x="530" y="500" fill="#1d4ed8" stroke="none">1 : N</text>
+
+    <path d="M400 766 H560 V620 H690" stroke="#7c3aed"/>
+    <text x="530" y="650" fill="#7c3aed" stroke="none">1 : N</text>
+
+    <path d="M830 722 V820" stroke="#b45309"/>
+    <text x="838" y="780" fill="#b45309" stroke="none">1 : N</text>
+
+    <path d="M990 520 H1160 V500 H1320" stroke="#be123c"/>
+    <text x="1180" y="490" fill="#be123c" stroke="none">1 : N</text>
+
+    <path d="M990 680 H1140 V900 H1280" stroke="#047857"/>
+    <text x="1148" y="860" fill="#047857" stroke="none">1 : N</text>
+
+    <path d="M900 430 V360 H1040" stroke="#0369a1"/>
+    <text x="930" y="348" fill="#0369a1" stroke="none">1 : N</text>
+
+    <path d="M990 620 H1040" stroke="#0369a1"/>
+    <text x="996" y="612" fill="#0369a1" stroke="none">1 : N</text>
+
+    <path d="M1190 318 V560" stroke="#0369a1"/>
+    <text x="1198" y="450" fill="#0369a1" stroke="none">1 : N</text>
+  </g>
+
+  <!-- subscription to transactions -->
+  <path d="M200 500 V620" fill="none" stroke="#7c3aed" stroke-width="2"/>
+  <text x="208" y="570" font-family="Segoe UI, Arial, sans-serif" font-size="12" fill="#7c3aed">N : M  sourceTransactionIds</text>
+
+  <!-- self reference -->
+  <path d="M40 760 H16 V700 H40" fill="none" stroke="#7c3aed" stroke-width="2"/>
+  <text x="24" y="692" font-family="Segoe UI, Arial, sans-serif" font-size="12" fill="#7c3aed">duplicateOfId</text>
+
+  <!-- budget spent logical -->
+  <path d="M360 430 C480 430 520 860 660 900" fill="none" stroke="#b45309" stroke-width="2" stroke-dasharray="6 4"/>
+  <text x="430" y="700" font-family="Segoe UI, Arial, sans-serif" font-size="12" fill="#b45309">spent recomputed from expenses</text>
+
+  <text x="48" y="1140" font-family="Segoe UI, Arial, sans-serif" font-size="13" fill="#64748b">Source: database/docs/DATA-MODEL.md v2.1. Deleting an assistant session deletes its messages. Money fields are BSON Decimal128.</text>
+</svg>

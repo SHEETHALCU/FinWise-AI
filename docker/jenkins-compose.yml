@@ -1,0 +1,26 @@
+# Local Jenkins with the host Docker engine so the Jenkinsfile can build images.
+# From repo root, after Docker Desktop is running:
+#   docker compose -f docker/jenkins-compose.yml up -d --build
+# UI: http://localhost:8080
+
+name: finwise-jenkins
+
+services:
+  jenkins:
+    build:
+      context: ./jenkins
+    container_name: finwise-jenkins
+    user: root
+    ports:
+      - "8080:8080"
+      - "50000:50000"
+    environment:
+      - DOCKER_HOST=unix:///var/run/docker.sock
+    volumes:
+      - jenkins-home:/var/jenkins_home
+      - /var/run/docker.sock:/var/run/docker.sock
+      - ..:/finwise:ro
+    restart: unless-stopped
+
+volumes:
+  jenkins-home:

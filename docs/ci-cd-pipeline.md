@@ -82,55 +82,34 @@ flowchart TB
 
 ---
 
-## 3. GitHub Actions (PR checks until Jenkins is ready)
+## 3. GitHub Actions
 
-The repository includes `.github/workflows/ci.yml` to run on every push and pull request:
+`.github/workflows/ci.yml` (workflow name **CI/CD**) runs on every push and pull request. Each job is one stage in the GitHub checks list:
 
-| Job | Path trigger | Commands (when present) |
-|-----|--------------|-------------------------|
-| `frontend` | `frontend/**` | `npm ci`, `npm test`, `npm run build` (**Node — frontend only**) |
-| `backend` | `backend/**` | **Java 21 + Maven:** `./mvnw -B test` when `pom.xml` exists (**never npm**) |
-| `ai-engine` | `ai-engine/**` | `pip install`, `pytest` |
-| `database` | `database/**` | Validate MongoDB module docs, `create-indexes.mongodb.js`, and seeds |
+| Job | What it does |
+|-----|----------------|
+| Documentation | Required docs, `Jenkinsfile`, and Compose file exist |
+| Frontend | `npm ci`, `npm test`, `npm run build` |
+| Backend | Java 21, `./mvnw -B verify` (Maven only — never npm) |
+| AI Engine | `pip install`, `pytest` |
+| Docker stack | `docker compose up -d --build --wait`, then curl frontend, backend, and AI health |
 
-**Important:** Backend CI must use **Maven** (`./mvnw -B test`). Do **not** run `npm ci` / `npm test` in `backend/`.
-
-Jobs skip gracefully if module roots are incomplete (`frontend/package.json`, `backend/pom.xml`, or AI `requirements.txt`).
+The Docker job starts only after the other jobs pass.
 
 ---
 
-## 4. Jenkinsfile sketch (for Member 4 / DevOps)
+## 4. Jenkins
 
-When Jenkins is configured, a multibranch pipeline can use stages like:
+`Jenkinsfile` at the repo root uses the host Docker engine:
 
-```groovy
-stage('Frontend') {
-  dir('frontend') {
-    sh 'npm ci && npm test && npm run build'
-  }
-}
-stage('Backend') {
-  dir('backend') {
-    sh './mvnw test && ./mvnw package -DskipTests'
-  }
-}
-stage('AI Engine') {
-  dir('ai-engine') {
-    sh 'pip install -r requirements.txt && pytest'
-  }
-}
-stage('Docker') {
-  sh 'docker compose -f docker/docker-compose.yml build'
-}
-stage('Push') {
-  // push to registry with commit SHA tag
-}
-stage('Deploy') {
-  // kubectl apply -f k8s/ ...
-}
-```
+1. Frontend — `docker build --target test` (`npm test`)
+2. Backend — `docker build --target test` (`mvnw verify`)
+3. AI Engine — `docker build --target test` (`pytest`)
+4. Docker images — `docker compose build`
+5. Start stack — `docker compose up -d --wait`
+6. Smoke — HTTP checks on ports 3000, 4000, and 8000
 
-Adjust registry credentials and cluster context in Jenkins credentials store.
+Run Jenkins itself with `docker compose -f docker/jenkins-compose.yml up -d --build` (see `docker/README.md`). Image push and Kubernetes deploy stay later steps; they need registry credentials and a cluster.
 
 ---
 

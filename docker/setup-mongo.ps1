@@ -27,7 +27,7 @@ if ($mongoSvc -and $mongoSvc.Status -eq "Running") {
 
 $composeFile = Join-Path $Root "docker\docker-compose.yml"
 Write-Host "==> Starting finwise-mongo via Compose..."
-docker compose -f $composeFile up -d
+docker compose -f $composeFile up -d mongo
 if ($LASTEXITCODE -ne 0) {
   Write-Error "docker compose up failed."
 }

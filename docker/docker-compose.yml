@@ -1,9 +1,9 @@
-# FinWise AI – local infrastructure (Member 4)
-# MongoDB for development. Backend/AI/frontend services can be added later.
+# FinWise AI — full local stack
+# From repo root:
+#   docker compose -f docker/docker-compose.yml up -d --build
 #
-# Usage (from repo root):
-#   docker compose -f docker/docker-compose.yml up -d
-#   .\docker\setup-mongo.ps1
+# Mongo only (indexes + seed script):
+#   powershell -ExecutionPolicy Bypass -File .\docker\setup-mongo.ps1
 
 services:
   mongo:
@@ -13,13 +13,72 @@ services:
       - "27017:27017"
     volumes:
       - finwise-mongo-data:/data/db
-    # Light TCP check — full mongosh ping is too slow for Docker health timeouts on Windows
     healthcheck:
       test: ["CMD-SHELL", "echo 'db.runCommand({ ping: 1 })' | mongosh --quiet"]
-      interval: 30s
-      timeout: 20s
+      interval: 15s
+      timeout: 10s
+      retries: 8
+      start_period: 20s
+    restart: unless-stopped
+
+  backend:
+    build:
+      context: ../backend
+      dockerfile: Dockerfile
+    image: finwise-backend:local
+    container_name: finwise-backend
+    depends_on:
+      mongo:
+        condition: service_healthy
+    environment:
+      MONGODB_URI: mongodb://mongo:27017/finwise
+      BACKEND_PORT: "4000"
+    ports:
+      - "4000:4000"
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost:4000/api/v1/health"]
+      interval: 15s
+      timeout: 5s
+      retries: 10
+      start_period: 90s
+    restart: unless-stopped
+
+  ai-engine:
+    build:
+      context: ../ai-engine
+      dockerfile: Dockerfile
+    image: finwise-ai:local
+    container_name: finwise-ai
+    ports:
+      - "8000:8000"
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "python",
+          "-c",
+          "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health')",
+        ]
+      interval: 15s
+      timeout: 5s
+      retries: 8
+      start_period: 30s
+    restart: unless-stopped
+
+  frontend:
+    build:
+      context: ../frontend
+      dockerfile: Dockerfile
+    image: finwise-frontend:local
+    container_name: finwise-frontend
+    ports:
+      - "3000:80"
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1/"]
+      interval: 15s
+      timeout: 5s
       retries: 5
-      start_period: 60s
+      start_period: 10s
     restart: unless-stopped
 
 volumes:

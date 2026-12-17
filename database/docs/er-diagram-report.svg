@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="720" height="420" viewBox="0 0 720 420">
+  <rect width="720" height="420" fill="#fff"/>
+  <text x="360" y="28" text-anchor="middle" font-family="Arial,sans-serif" font-size="16" font-weight="bold" fill="#111">FinWise AI — ER Model (MongoDB, v2.1)</text>
+
+  <!-- users center -->
+  <rect x="285" y="170" width="150" height="44" rx="6" fill="#e8f5e9" stroke="#2e7d32" stroke-width="2"/>
+  <text x="360" y="198" text-anchor="middle" font-family="Arial,sans-serif" font-size="14" font-weight="bold" fill="#1b5e20">users</text>
+
+  <!-- owned by user -->
+  <rect x="30" y="55" width="130" height="36" rx="4" fill="#e3f2fd" stroke="#1565c0" stroke-width="1.5"/>
+  <text x="95" y="78" text-anchor="middle" font-family="Arial,sans-serif" font-size="12" fill="#0d47a1">transactions</text>
+
+  <rect x="30" y="115" width="130" height="36" rx="4" fill="#ede7f6" stroke="#6a1b9a" stroke-width="1.5"/>
+  <text x="95" y="138" text-anchor="middle" font-family="Arial,sans-serif" font-size="12" fill="#4a148c">subscriptions</text>
+
+  <rect x="30" y="250" width="130" height="36" rx="4" fill="#fff3e0" stroke="#ef6c00" stroke-width="1.5"/>
+  <text x="95" y="273" text-anchor="middle" font-family="Arial,sans-serif" font-size="12" fill="#e65100">budgets</text>
+
+  <rect x="30" y="310" width="130" height="36" rx="4" fill="#ffebee" stroke="#c62828" stroke-width="1.5"/>
+  <text x="95" y="333" text-anchor="middle" font-family="Arial,sans-serif" font-size="12" fill="#b71c1c">debts</text>
+
+  <rect x="30" y="370" width="130" height="36" rx="4" fill="#e0f2f1" stroke="#00695c" stroke-width="1.5"/>
+  <text x="95" y="393" text-anchor="middle" font-family="Arial,sans-serif" font-size="12" fill="#004d40">financial_goals</text>
+
+  <!-- assistant -->
+  <rect x="560" y="100" width="150" height="36" rx="4" fill="#e1f5fe" stroke="#0277bd" stroke-width="1.5"/>
+  <text x="635" y="123" text-anchor="middle" font-family="Arial,sans-serif" font-size="11" fill="#01579b">assistant_sessions</text>
+
+  <rect x="560" y="200" width="150" height="36" rx="4" fill="#e1f5fe" stroke="#0277bd" stroke-width="1.5"/>
+  <text x="635" y="223" text-anchor="middle" font-family="Arial,sans-serif" font-size="11" fill="#01579b">assistant_messages</text>
+
+  <!-- lines userId -->
+  <line x1="160" y1="73" x2="285" y2="185" stroke="#333" stroke-width="1.2"/>
+  <line x1="160" y1="133" x2="285" y2="192" stroke="#333" stroke-width="1.2"/>
+  <line x1="160" y1="268" x2="285" y2="205" stroke="#333" stroke-width="1.2"/>
+  <line x1="160" y1="328" x2="285" y2="210" stroke="#333" stroke-width="1.2"/>
+  <line x1="160" y1="388" x2="285" y2="212" stroke="#333" stroke-width="1.2"/>
+  <line x1="435" y1="185" x2="560" y2="118" stroke="#333" stroke-width="1.2"/>
+  <line x1="435" y1="195" x2="560" y2="218" stroke="#333" stroke-width="1.2"/>
+  <line x1="635" y1="136" x2="635" y2="200" stroke="#333" stroke-width="1.2"/>
+
+  <text x="220" y="155" font-family="Arial,sans-serif" font-size="10" fill="#555">userId</text>
+  <text x="500" y="145" font-family="Arial,sans-serif" font-size="10" fill="#555">userId</text>
+  <text x="648" y="172" font-family="Arial,sans-serif" font-size="10" fill="#555">sessionId</text>
+  <text x="200" y="108" font-family="Arial,sans-serif" font-size="9" fill="#888">1 : N</text>
+
+  <text x="360" y="408" text-anchor="middle" font-family="Arial,sans-serif" font-size="10" fill="#666">PK: _id (ObjectId) · FK: userId, sessionId · Money: Decimal128</text>
+</svg>

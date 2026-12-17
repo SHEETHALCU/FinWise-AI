@@ -45,7 +45,7 @@ describe('Mobile & Tablet Responsiveness (Stage 4)', () => {
     expect(sidebar).toHaveClass('open');
     expect(overlay).toHaveClass('open');
 
-    await user.click(screen.getByRole('link', { name: /^Subscriptions$/i }));
+    await user.click(screen.getByRole('link', { name: /Subscriptions/i }));
     expect(sidebar).not.toHaveClass('open');
 
     await user.click(screen.getByRole('button', { name: /Open navigation/i }));

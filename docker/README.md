@@ -1,6 +1,47 @@
 # Docker (Member 4)
 
-Local infrastructure for FinWise AI. **Phase 1:** MongoDB only. Backend / AI / frontend services can be added later.
+Local infrastructure for FinWise AI: MongoDB, Spring Boot, the Python AI engine, and the React UI.
+
+## Run the whole project
+
+Docker Desktop must be running. Stop a local Vite server if it is using port **3000**.
+
+```powershell
+docker compose -f docker/docker-compose.yml up -d --build
+```
+
+| Service | URL |
+|---------|-----|
+| Frontend (mock login) | http://localhost:3000 |
+| Backend health | http://localhost:4000/api/v1/health |
+| AI engine health | http://localhost:8000/health |
+| MongoDB | `mongodb://127.0.0.1:27017/finwise` |
+
+Sign in with `aarav@finwise.ai` / `demo1234`. The frontend image is built with mock data. The backend image serves health and talks to Mongo; it does not yet implement login or CRUD.
+
+```powershell
+docker compose -f docker/docker-compose.yml ps
+docker compose -f docker/docker-compose.yml logs -f
+docker compose -f docker/docker-compose.yml down
+```
+
+## Jenkins (auto pipeline job)
+
+```powershell
+docker compose -f docker/jenkins-compose.yml up -d --build
+```
+
+| | |
+|--|--|
+| UI | http://localhost:8080 |
+| Login | **admin** / **admin** (change after first login) |
+| Job | **FinWise-CI** (created automatically from `Jenkinsfile`) |
+
+Click **FinWise-CI** → **Build Now**. Stages: Frontend, Backend, AI Engine, Docker images, Start stack, Smoke.
+
+Jenkins uses the host Docker socket and read-only mount `../` → `/finwise` inside the container.
+
+GitHub shows the same idea under the **CI/CD** workflow (`.github/workflows/ci.yml`) after you push.
 
 ## Prerequisites
 

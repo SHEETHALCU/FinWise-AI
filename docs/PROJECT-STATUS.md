@@ -12,7 +12,15 @@ npm run dev
 
 Open http://localhost:3000 · **Mock mode is on by default** (`VITE_USE_MOCKS=true` in `frontend/.env.example`).
 
-Optional live stack later:
+Whole stack in Docker (UI uses mock data inside the image; backend and AI still start):
+
+```powershell
+docker compose -f docker/docker-compose.yml up -d --build
+```
+
+Stop any local `npm run dev` first so port 3000 is free. Then open http://localhost:3000 (`aarav@finwise.ai` / `demo1234`). Health: http://localhost:4000/api/v1/health and http://localhost:8000/health.
+
+Optional live stack without Docker:
 
 | Service | Command | Port |
 |---------|---------|------|
@@ -31,8 +39,8 @@ Verified locally: **`npm run build`** succeeds (production bundle).
 | **Frontend** | Complete for Phase 3 (mock-driven) | Full UI; calls real API only when `VITE_USE_MOCKS=false` |
 | **AI engine** | Feature-complete service | FastAPI + pytest in repo; needs `pip install -r requirements.txt` |
 | **Backend** | In progress | Spring Boot + 8 Mongo models/repos + `GET /api/v1/health` only — **no JWT/CRUD yet** |
-| **Full integration** | Not done | No all-in-one compose (FE+BE+AI+mongo); no E2E smoke on live APIs |
-| **DevOps / deploy** | Planned next | Jenkins/K8s described in `docs/ci-cd-pipeline.md` — not implemented in repo |
+| **Full integration** | Partial | Compose runs Mongo + backend + AI + frontend. UI image is still mock mode; REST CRUD is not implemented |
+| **DevOps / deploy** | In repo | `docker compose`, `Jenkinsfile`, GitHub Actions `CI/CD`. Kubernetes and Prometheus are still only described in `docs/ci-cd-pipeline.md` |
 
 ## Development plan phases (high level)
 
@@ -43,7 +51,7 @@ Verified locally: **`npm run build`** succeeds (production bundle).
 | 4 Backend APIs | **Partial** (health + persistence layer) |
 | 5 AI engine | Done |
 | 6 Integration | **Not done** |
-| 7–8 Test & deploy | **Partial** / not done |
+| 7–8 Test & deploy | **Partial** — CI/CD stages and Docker Compose are in the repo; cluster deploy is not |
 
 ## Known contract gaps (backend code vs `database/docs/DATA-MODEL.md` v2.1)
 

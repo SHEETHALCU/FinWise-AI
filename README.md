@@ -78,6 +78,14 @@ npm run dev
 
 Open **http://localhost:3000**. Uses **mock data** by default (no backend required). Full status: [docs/PROJECT-STATUS.md](docs/PROJECT-STATUS.md).
 
+Docker (Mongo + backend + AI + frontend):
+
+```powershell
+docker compose -f docker/docker-compose.yml up -d --build
+```
+
+Details: [docker/README.md](docker/README.md).
+
 ## Documentation for contributors
 
 The repo is set up for **four parallel workstreams** (frontend, backend, AI engine, database) that merge into one product.
